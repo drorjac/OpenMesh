@@ -39,14 +39,16 @@ A3,"feb: ASOS peak (5 stations, 10-min)",3.96,,,mm/h,info
 A3,feb: ASOS total in the window,17.0,,,mm,info
 A3,feb: PWS total in the window (mean of 36 stations),15.1,,,mm,info
 A3,feb: T range (mean of ASOS and PWS),0.4 to 5.4,,,°C,info
-A3,dec25: min relative RSS V-high v2 173/4,-16.5,,,dB,info
-A3,dec25: min relative RSS V-low v2 32/2,-5.0,,,dB,info
-A3,dec25: min relative RSS K v2 35/2,-14.5,,,dB,info
-A3,dec25: min relative RSS K v2 36/2,-5.0,,,dB,info
-A3,dec25: min relative RSS sub6 v2 173/2,-5.0,,,dB,info
-A3,dec25: min relative RSS sub6 v2 354/2,-5.5,,,dB,info
-A3,dec25: upper V-band min during snow spans,-16.5,,,dB,info
-A3,dec25: upper V-band min during mixed spans,-9.0,,,dB,info
+A3,dec25: min relative RSS V-high v2 12/1,-5.0,,,dB,info
+A3,dec25: min relative RSS V-high v2 6/1,-11.0,,,dB,info
+A3,dec25: min relative RSS V-low v2 33/1,-4.0,,,dB,info
+A3,dec25: min relative RSS V-low v2 32/1,-5.0,,,dB,info
+A3,dec25: min relative RSS K v2 39/1,-3.0,,,dB,info
+A3,dec25: min relative RSS K v2 40/1,-4.0,,,dB,info
+A3,dec25: min relative RSS sub6 v2 92/1,-6.0,,,dB,info
+A3,dec25: min relative RSS sub6 v2 39/3,-5.5,,,dB,info
+A3,dec25: upper V-band min during snow spans,-11.0,,,dB,info
+A3,dec25: upper V-band min during mixed spans,-11.0,,,dB,info
 A3,"dec25: ASOS peak (5 stations, 10-min)",2.29,,,mm/h,info
 A3,dec25: ASOS total in the window,12.9,,,mm,info
 A3,dec25: PWS total in the window (mean of 0 stations),0.0,,,mm,info

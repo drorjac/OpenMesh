@@ -81,10 +81,18 @@ Run time about 2.5 min.
 
 The notebook has three parts:
 1. **The data (D).**
-2. **The paper's results (A).** For each figure, the paper's figure comes first, rebuilt with the paper's links,
-   events and processing (traced to the paper's figure scripts) and checked. *Your choice* cells follow, calling the
-   same function with other links or events.
-3. **More with the data (A6+, X).**
+2. **The paper's results, by topic:** the dataset in numbers; a snowstorm across links; multi-band and dual-band
+   response; antenna effects (accretion and recovery). Each subsection has three steps:
+   - **the links** it uses: a table, a map, and how they were chosen;
+   - **the paper's figure**, rebuilt with the paper's links, events and processing (traced to the paper's figure
+     scripts) and checked;
+   - **your choice:** pick links with filters (band, length, area, coverage, one per path) and run the same
+     function.
+3. **More with the data (X).**
+
+Functions are named by topic (`snowstorm_links`, `dry_vs_wet_snow`, `two_frequencies`, `cold_snow_recovery`,
+`post_event`, `path_length`, `antenna_recovery`). `link_table`, `draw_link_table` and `links_from_table` show the
+links of a figure and turn your own pick into the link list these functions take.
 
 | Item | Topic (paper) | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
@@ -98,13 +106,14 @@ The notebook has three parts:
 | A5 | Links after a cold snow: slow recovery (Fig 14a) | the paper's five links; >= 3 recover more than 3 h after the snow ends; exactly one (the bottom link) does not recover in the window; air below 0 °C | `cold_snow_slow_recovery` |
 | A6 | Attenuation after the event: snow vs. rain (Fig 14b, c) | the paper's method (METAR events, 6-h dry baseline). (b) the paper's link and three events: rain back to <= 1 dB within 1 h; (c) % of link-events attenuated at 0 / 2 / 6 / 12 h for rain, snow and dry weather within ±3 points of the paper (rain 12.6 / 6.5 / 5.3 / 3.8, snow 39.3 / 32.0 / 13.1 / 10.2, dry 1.6 / 2.4 / 2.9 / 2.6); storms 97 (±10) rain, 15 (±3) snow | `post_event_snow_vs_rain` |
 | A7 | Path or antenna? Attenuation vs. path length (Fig 15) | the paper's storm parts, intervals and link x storm points; the 8 slopes within ±0.15 dB/km and the 8 means within ±0.3 dB of the paper (e.g. upper V-band during rain +1.05, during snow +0.30 dB/km) | `attenuation_vs_path_length` |
-| A6+ | beyond the paper | recovery time after rain, near-0 °C and cold snow; share attenuated, near-0 °C vs. cold snow | `antenna_recovery_extra` |
+| A6+ | Antenna recovery times (beyond the paper) | recovery time after rain, near-0 °C and cold snow; share attenuated, near-0 °C vs. cold snow | `antenna_recovery_extra` |
 | X2 | beyond the paper | rain from the links (ITU-R P.838-3) vs. radar and gauges on the record's radar days; link / ASOS day totals (rain days near 1, the wet-snow day well above) | `link_rain_vs_radar_and_gauges` |
 | X3 | beyond the paper | outages per band in dry, light and heavy rain | table in the notebook |
 
-The *your choice* cells write `*_choice_*` figures: Fig 10e with the deepest-fading paths, Fig 11 for the Dec 2025
-snow, every dual-band event and a gallery (`one_path_two_frequencies_events.csv`, `one_path_two_frequencies_gallery`), Fig 14a for the next cold snow,
-Fig 14b/c for another link and the upper V-band only, and Fig 15 with every sublink.
+The *your choice* cells write `*_choice*` figures, for example `snowstorm_vband_links_choice`,
+`dry_vs_wet_snow_choice_dec2025`, `cold_snow_slow_recovery_choice_next`, `post_event_snow_vs_rain_choice_vhigh` and
+`attenuation_vs_path_length_choice`, plus every dual-band event (`one_path_two_frequencies_events.csv`,
+`one_path_two_frequencies_gallery`).
 
 Not included, by design: the classifier (Sec. 6: AUC, kappa) and the scatter plots of Fig 13.
 
