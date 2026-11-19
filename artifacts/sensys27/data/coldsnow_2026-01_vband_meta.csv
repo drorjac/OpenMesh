@@ -1,0 +1,5 @@
+series,site_0_lat,site_0_lon,site_1_lat,site_1_lon,frequency,length,polarization,direction,notes
+B1,40.685891,-73.961309,40.696079,-73.939748,66960.0,2142.0,vertical,B,airFiber 60 LR; 60 GHz level field not in the OpenMesh 2.0.0 export; path not in 2.0.0
+B2,40.682797,-73.945982,40.696079,-73.939748,66960.0,1567.7,vertical,B,airFiber 60 LR; 60 GHz level field not in the OpenMesh 2.0.0 export; path not in 2.0.0
+B3,40.793559,-73.965645,40.803889,-73.995556,65880.0,2767.4,vertical,B,Wave Nano (not in 2.0.0); 60 GHz level field not in the OpenMesh 2.0.0 export; path not in 2.0.0
+B4,40.686016,-73.917493,40.696079,-73.939748,65880.0,2184.7,vertical,B,airFiber 60 LR; 60 GHz level field not in the OpenMesh 2.0.0 export; path not in 2.0.0

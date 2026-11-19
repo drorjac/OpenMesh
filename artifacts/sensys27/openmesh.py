@@ -135,9 +135,10 @@ PWS_META = DATA / "pws_metadata.csv"
 
 def pws(start, end, var="rainfall_amount"):
     """Weather Underground PWS for the two Fig 11 events (data/pws_fig11_2024.csv, 37 stations, 5-min, UTC), one
-    column per station. rainfall_amount: mm per 5 min; temperature: deg C. Extract of the OpenMesh PWS record
-    (Zenodo 10.5281/zenodo.17508286, CC BY-NC 4.0, 2023-10 to 2024-07)."""
-    col = {"rainfall_amount": "rainfall_mm", "temperature": "temperature_c"}[var]
+    column per station. rainfall_rate: mm/h; rainfall_amount: mm per 5 min; temperature: deg C; relative_humidity: %.
+    Extract of the OpenMesh PWS record (Zenodo 10.5281/zenodo.17508286, CC BY-NC 4.0, 2023-10 to 2024-07)."""
+    col = {"rainfall_rate": "rainfall_rate_mmh", "rainfall_amount": "rainfall_mm", "temperature": "temperature_c",
+           "relative_humidity": "relative_humidity_pct"}[var]
     d = pd.read_csv(PWS_CSV, parse_dates=["time_utc"])
     d = d[(d.time_utc >= pd.Timestamp(start)) & (d.time_utc <= pd.Timestamp(end))]
     return d.pivot_table(index="time_utc", columns="station", values=col, aggfunc="first")
@@ -208,8 +209,10 @@ STORM_LINKS = [  # (source, id, sublink, label, reference dBm)
     ("additional", "A2", None, "68.0 GHz, 1.4 km (additional)", -51.0),
     ("record", "17", "sublink_1", "68.0 GHz, 1.1 km", -57.0),
 ]
-MARKS = {"(a)": "2026-02-22 06:35", "(b)": "2026-02-22 14:35", "(c)": "2026-02-23 18:00", "(d)": "2026-02-24 07:45"}  # ET
-WIN = ("2026-02-21 19:00", "2026-02-24 09:00")                                                                      # ET
+# marker times, window and shading as the paper's figure script (measured from the original panel; the camera frames
+# themselves are stamped 06:35, 14:35, 18:00 and 07:45 ET)
+MARKS = {"(a)": "2026-02-22 06:08", "(b)": "2026-02-22 14:33", "(c)": "2026-02-23 17:58", "(d)": "2026-02-24 07:42"}  # ET
+WIN = ("2026-02-21 19:04", "2026-02-24 09:01")                                                                      # ET
 SNOW_PAPER = ("2026-02-22 07:28", "2026-02-23 15:27")     # the paper's shaded snowfall period (ET)
 GAP = pd.Timedelta("15min")
 COLORS = ["#1b4f72", "#b03a2e", "#1e8449", "#7d3c98", "#b9770e"]
@@ -271,7 +274,7 @@ def fig10e():
             axx.axvline(t, color="#d62728", lw=1, ls=(0, (3, 1.5)))
         ax.annotate(lab, (t, 1), xycoords=("data", "axes fraction"), xytext=(0, 2), textcoords="offset points",
                     ha="center", va="bottom", fontsize=8, color="#d62728", fontweight="bold")
-    ax.set_xlim(x0, x1); ax.set_ylim(-62, 4)
+    ax.set_xlim(x0, x1); ax.set_ylim(-60.7, 2.9)
     ax.set_ylabel("Relative RSS (dB), offset 10 dB"); ax.set_xlabel("Time (ET)")
     ax.xaxis.set_major_locator(mdates.HourLocator(byhour=[0, 12]))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %-d\n%H:%M"))
@@ -292,45 +295,63 @@ def fig10e():
 
 # ---- A3: Fig 11, multi-band response. (a) cold, dry snow 15-17 Jan 2024; (b) near-0 C wet / mixed 12-14 Feb 2024. ----
 
-# Rows: precipitation (ASOS, mean of the 5 stations), temperature T and wet-bulb T_w (ASOS mean; Stull 2011), snow depth
-# (GHCN daily, NWS stations), and relative RSS in four bands (10-min median of the level minus its 90th percentile in the
-# window, offset per band). Shading: precipitation type from the METAR present weather at NYC, LGA and JFK (hourly).
-# 
-# The paper's links, in the 2.0.0 numbering (its script used the numbering before the 2026-11-09 renumbering):
-#   upper V  cml 173 V-band 65.88 GHz 1.9 km (data/)   cml 19  66.96 GHz 2.8 km
-#   lower V  -- (not in 2.0.0, see MISSING)                        cml 32  60.48 GHz 1.1 km
-#   K        cml 35  24.2 GHz 1.4 km                               cml 36  24.2 GHz 1.5 km
-#   sub-6    cml 173 5.56 GHz 1.9 km                               cml 354 5.33 GHz 3.0 km
+# As the paper's figure script (identified by curve matching against the paper's panels):
+#   links    10-min median of the 1-min level, minus its 90th percentile in the window; dark trace at the band offset
+#            (0 / -20 / -40 / -60 dB), light trace 5 dB lower. Six traces from OpenMesh v2.0.0, four from OpenMesh v1
+#            (the ESSD record, 10.5281/zenodo.15287692; byte-identical to the file the paper used): those radios have no
+#            data in 2.0.0 for these dates.
+#   weather  ASOS (mean of the 5 stations) and PWS (mean of the stations, data/pws_fig11_2024.csv) rain rate, 10-min mean;
+#            T and T_w (Stull 2011) = mean of the network means. The paper also averages in NYS Mesonet (not public), and
+#            draws Mesonet precipitation and snow depth; here snow depth is the GHCN daily value of the NWS stations.
+#   shading  the paper's precipitation-type spans and event markers (set by hand from the METAR reports).
+# Links (v2 = OpenMesh v2.0.0 cml / sublink; the paper's script used the numbering before the 2026-11-09 renumbering):
+#   upper V  v1 22/1 65.9 GHz 1.9 km (both)       v2 19/2 67.0 GHz 2.8 km
+#   lower V  v1 16/1 62.6 GHz 770 m (Jan)          v2 32/2 60.5 GHz 1.1 km (Jan)
+#            v1 5/1 60.5 GHz 230 m (Feb)           v1 7/1 58.3 GHz 230 m (Feb)
+#   K        v2 35/2 24.2 GHz 1.4 km               v2 36/2 24.2 GHz 1.5 km
+#   sub-6    v2 173/2 5.6 GHz 1.9 km               v2 354/2 5.3 GHz 3.0 km
 
+_MB_COMMON = {("V-high", 1): ("v1", "22", "sublink_1", "65.9 GHz, 1.9 km"),
+              ("V-high", 0): ("v2", "19", "sublink_2", "67.0 GHz, 2.8 km"),
+              ("K", 1): ("v2", "35", "sublink_2", "24.2 GHz, 1.4 km"), ("K", 0): ("v2", "36", "sublink_2", "24.2 GHz, 1.5 km"),
+              ("sub6", 1): ("v2", "173", "sublink_2", "5.6 GHz, 1.9 km"),
+              ("sub6", 0): ("v2", "354", "sublink_2", "5.3 GHz, 3.0 km")}
 MB_EV = {
     "jan": dict(title="(a) cold, dry snow, 15-17 Jan 2024", win=("2024-01-15 15:00", "2024-01-17 02:00"),
                 paper_spans=[("2024-01-15 21:50", "2024-01-16 01:00", "snow"), ("2024-01-16 02:00", "2024-01-16 10:00", "snow"),
-                             ("2024-01-16 10:00", "2024-01-16 16:40", "mixed"), ("2024-01-16 16:40", "2024-01-16 18:20", "snow")]),
+                             ("2024-01-16 10:00", "2024-01-16 16:40", "mixed"), ("2024-01-16 16:40", "2024-01-16 18:20", "snow")],
+                markers=[("2024-01-15 20:13", "Precip. onset"), ("2024-01-16 08:44", "RSS drop"),
+                         ("2024-01-16 18:10", "Precip. ends")],
+                links={**_MB_COMMON, ("V-low", 1): ("v1", "16", "sublink_1", "62.6 GHz, 770 m"),
+                       ("V-low", 0): ("v2", "32", "sublink_2", "60.5 GHz, 1.1 km")},
+                p_lim=(0, 2.35), t_lim=(-8.6, 1.0)),
     "feb": dict(title="(b) near-0 °C wet / mixed, 12-14 Feb 2024", win=("2024-02-12 20:00", "2024-02-14 01:00"),
                 paper_spans=[("2024-02-13 01:20", "2024-02-13 02:00", "rain"), ("2024-02-13 02:20", "2024-02-13 02:40", "mixed"),
                              ("2024-02-13 02:40", "2024-02-13 03:10", "rain"), ("2024-02-13 03:10", "2024-02-13 03:40", "mixed"),
-                             ("2024-02-13 03:40", "2024-02-13 13:50", "snow")]),
+                             ("2024-02-13 03:40", "2024-02-13 13:50", "snow")],
+                markers=[("2024-02-13 01:29", "RSS drop, precip. onset"), ("2024-02-13 13:59", "Precip. ends")],
+                links={**_MB_COMMON, ("V-low", 1): ("v1", "5", "sublink_1", "60.5 GHz, 230 m"),
+                       ("V-low", 0): ("v1", "7", "sublink_1", "58.3 GHz, 230 m")},
+                p_lim=(0, 4.5), t_lim=(-0.7, 6.1)),
 }
-# (band, 1 = dark / 0 = light): (cml_id, sublink, label). sublink_2 as the paper's script; None = not in 2.0.0.
-MB_LINKS = {("V-high", 1): ("173", "sublink_4", "65.9 GHz, 1.9 km (additional)"),
-         ("V-high", 0): ("19", "sublink_2", "67.0 GHz, 2.8 km"),
-         ("V-low", 1): None,
-         ("V-low", 0): ("32", "sublink_2", "60.5 GHz, 1.1 km"),
-         ("K", 1): ("35", "sublink_2", "24.2 GHz, 1.4 km"), ("K", 0): ("36", "sublink_2", "24.2 GHz, 1.5 km"),
-         ("sub6", 1): ("173", "sublink_2", "5.6 GHz, 1.9 km"), ("sub6", 0): ("354", "sublink_2", "5.3 GHz, 3.0 km")}
 MISSING = [
-    "lower V-band, dark trace: Jan 62.6 GHz 770 m, Feb 60.5 GHz and 58.3 GHz 230 m (OpenMesh v1 links): no 2.0.0 path "
-    "has lower V-band data in these windows other than cml 32, so the band shows one trace",
-    "upper V-band, dark trace (65.9 GHz, 1.9 km): the cml 173 V-band radio, missing from 2.0.0; provided in data/ "
-    "(15-min means, so its 10-min median is that 15-min series)",
-    "NYS Mesonet precipitation, temperature and snow depth (the paper's snow depth is Mesonet's): not in the record; snow "
-    "depth here is the GHCN daily value of the NWS stations (one value per day)",
-    "PWS: from data/pws_fig11_2024.csv (extract of the PWS record, Zenodo 10.5281/zenodo.17508286; median of the "
-    "stations); T_w stays "
-    "ASOS only (the paper averages ASOS, Mesonet and PWS)",
-    "METAR shading: the paper's spans were set by hand from the METAR reports; here they are derived hourly from the "
-    "present-weather codes of NYC, LGA and JFK (one station reporting precipitation is enough), so edges differ by up to ~2 h",
+    "NYS Mesonet precipitation, temperature and snow depth: not public; T and T_w average ASOS and PWS only, snow depth is "
+    "the GHCN daily value of the NWS stations (one value per day)",
+    "PWS: the public PWS record (37 stations, data/pws_fig11_2024.csv); the paper's PWS set is larger (quality-checked "
+    "merge of all feeds)",
 ]
+_V1 = {}
+
+
+def v1_level(cml, sub, start, end):
+    """1-min level (dBm, UTC) of one sublink of OpenMesh v1 (the ESSD record, fetched by DOI)."""
+    import xarray as xr
+    if "ds" not in _V1:
+        _V1["ds"] = xr.open_dataset(fetch("openmesh_v1") / "dataset" / "links" / "ds_openmesh.nc")
+    s = _V1["ds"].rsl.sel(cml_id=str(cml), sublink_id=sub, time=slice(pd.Timestamp(start), pd.Timestamp(end))).to_series()
+    return s.dropna()
+
+
 MB_BANDS = ["V-high", "V-low", "K", "sub6"]
 OFFSET = {"V-high": 0, "V-low": -20, "K": -40, "sub6": -60}
 BAND_NAME = {"V-high": "Upper\nV-band", "V-low": "Lower\nV-band", "K": "K-band", "sub6": "Sub-6\nGHz"}
@@ -373,37 +394,39 @@ def metar_spans(a_utc, b_utc):
     return [tuple(x) for x in out]
 
 
-def mb_data(ev):
-    E = MB_EV[ev]
+def mb_data(ev, E=None):
+    """The series of one Fig 11 panel (ET). E: an entry like MB_EV[ev] (window, links, spans, markers)."""
+    E = E or MB_EV[ev]
     a, b = (et_to_utc(t) for t in E["win"])
     L = {}
-    for key, ln in MB_LINKS.items():
-        if ln is None:
-            continue
-        s = level(ln[0], ln[1], a, b)
-        L[key] = to_et(s.resample("15min").mean() if ln[1] == "sublink_4" else s.resample("10min").median())  # NaN in gaps: lines break
+    for key, (src, cml, sub, lab) in E["links"].items():
+        s = v1_level(cml, sub, a, b) if src == "v1" else level(cml, sub, a, b)
+        s = s[~s.index.duplicated()].resample("10min").median().dropna()
+        L[key] = to_et(s)
     ids = ("EWR", "JFK", "LGA", "NYC", "TEB")
     P = to_et(asos_rate(a, b, ids).resample("10min").mean())
     T = asos_frame(a, b, ids, "temperature")
     RH = asos_frame(a, b, ids, "relative_humidity").clip(0, 100)
     Tw = pd.DataFrame(wet_bulb(T.values, RH.values), index=T.index, columns=T.columns)
-    T = to_et(T.mean(axis=1).resample("10min").mean())
-    Tw = to_et(Tw.mean(axis=1).resample("10min").mean())
+    pr = pws(a, b, "rainfall_rate")
+    pt, ph = pws(a, b, "temperature"), pws(a, b, "relative_humidity").clip(0, 100)
+    ptw = pd.DataFrame(wet_bulb(pt.values, ph.reindex_like(pt).values), index=pt.index, columns=pt.columns)
+    m10 = lambda x: x.resample("10min").mean().mean(axis=1)
+    PP = to_et(m10(pr))                                                   # PWS: mean of the stations, as the paper
+    Tn = pd.concat([m10(T), m10(pt)], axis=1).mean(axis=1)                # mean of the network means (ASOS, PWS)
+    Twn = pd.concat([m10(Tw), m10(ptw)], axis=1).mean(axis=1)
     g = ghcn(a, b)
     g = g[g.network == "NWS first-order"].groupby("day_end_utc").snow_depth_mm.mean() / 10.0     # cm
     g.index = to_et(pd.Series(0, index=g.index)).index
-    # PWS (Weather Underground, data/pws_fig11_2024.csv): median over the stations of the 30-min rate, and of the temperature.
-    # The median damps the spikes of single unheated gauges; 2024 is inside the record (to 2024-07-01).
-    pr = pws(a, b, "rainfall_amount")
-    PP = to_et((pr.resample("30min").sum(min_count=3) * 2).median(axis=1))
-    PT = to_et(pws(a, b, "temperature").resample("10min").mean().median(axis=1))
-    return dict(L=L, P=P, T=T, Tw=Tw, SD=g, spans=metar_spans(a, b), PP=PP, PT=PT, n_pws=int(pr.notna().any().sum()))
+    return dict(L=L, P=P, PP=PP, T=to_et(Tn), Tw=to_et(Twn), SD=g, spans=metar_spans(a, b),
+                n_pws=int(pr.notna().any().sum()))
 
 
-def mb_draw(ev, fig, x0f, w, left=True):
-    E, d = MB_EV[ev], mb_data(ev)
+def mb_draw(ev, fig, x0f, w, left=True, E=None):
+    E = E or MB_EV[ev]
+    d = mb_data(ev, E)
     t0, t1 = (pd.Timestamp(t) for t in E["win"])
-    bottom, top = 0.10, 0.86
+    bottom, top = 0.10, 0.84
     hr = np.array([0.72, 0.92, 2.6]); hs = 0.025
     hh = hr / hr.sum() * (top - bottom - 2 * hs)
     ys = [top - hh[0], top - hh[0] - hs - hh[1], bottom]
@@ -412,16 +435,24 @@ def mb_draw(ev, fig, x0f, w, left=True):
     axR = fig.add_axes([x0f, ys[2], w, hh[2]], sharex=axP)
     axS = axT.twinx(); axS.grid(False)
     axT.set_zorder(axS.get_zorder() + 1); axT.patch.set_visible(False)
+    spans = [(pd.Timestamp(a), pd.Timestamp(b), k) for a, b, k in E["paper_spans"]] if E.get("paper_spans") else d["spans"]
     for ax in (axP, axS, axR):
-        for a, b, k in d["spans"]:
+        for a, b, k in spans:
             ax.axvspan(a, b, color=SHADE[k], lw=0, zorder=0)
+    for t, lab in E.get("markers", []):
+        for ax in (axP, axT, axR):
+            ax.axvline(pd.Timestamp(t), color="k", lw=0.7, ls=(0, (3, 2)), zorder=4)
+        axP.annotate(lab, (pd.Timestamp(t), 1), xycoords=("data", "axes fraction"), xytext=(0, 2),
+                     textcoords="offset points", ha="center", va="bottom", fontsize=7, fontweight="bold")
     axP.plot(d["P"].index, d["P"].values, color="#555555", lw=0.9)
-    axP.plot(d["PP"].index, d["PP"].values, color="#e08a00", lw=0.9, ls=(0, (3, 1.5)))
-    axP.set_ylim(0, max(1.0, float(d["P"].loc[t0:t1].max()) * 1.15, float(d["PP"].loc[t0:t1].max()) * 1.15))
+    axP.plot(d["PP"].index, d["PP"].values, color="#9467bd", lw=0.9)
+    pl = E.get("p_lim") or (0, max(1.0, float(pd.concat([d["P"], d["PP"]]).loc[t0:t1].max()) * 1.15))
+    axP.set_ylim(*pl)
     axT.axhline(0, color="0.45", lw=0.5, ls=":")
     axT.plot(d["T"].index, d["T"].values, color="k", lw=0.9)
     axT.plot(d["Tw"].index, d["Tw"].values, color="k", lw=0.9, ls=(0, (3, 1.5)))
-    axT.plot(d["PT"].index, d["PT"].values, color="#e08a00", lw=0.8)
+    if E.get("t_lim"):
+        axT.set_ylim(*E["t_lim"])
     axS.step(d["SD"].index, d["SD"].values, where="pre", color=SNOW, lw=1.1)
     axS.set_ylim(0, max(3.0, float(d["SD"].max() if len(d["SD"]) else 0) * 1.3))
     axS.spines["right"].set_visible(True)
@@ -429,20 +460,24 @@ def mb_draw(ev, fig, x0f, w, left=True):
     traces = {}
     for b in MB_BANDS:
         for i in (1, 0):
-            key, ln = (b, i), MB_LINKS[(b, i)]
+            key = (b, i)
             off = OFFSET[b] - (0 if i == 1 else 5)
             c = shade(b, i)
-            if ln is None:
-                axR.text(0.99, off + 0.7, "not in 2.0.0", transform=axR.get_yaxis_transform(), ha="right",
-                         va="bottom", fontsize=6.5, color="0.45", style="italic")
+            if key not in E["links"] or key not in d["L"]:
                 continue
+            src, cml, sub, lab = E["links"][key]
             s = d["L"][key].loc[t0:t1]
+            if s.empty:
+                continue
             r = s - s.quantile(0.90)
             traces[key] = r
             axR.axhline(off, color=c, lw=0.5, ls=(0, (2, 2)), alpha=0.7)
-            axR.plot(r.index, (r + off).values, color=c, lw=0.9)
-            axR.text(0.99, off + (0.7 if i == 1 else -0.7), ln[2], transform=axR.get_yaxis_transform(), ha="right",
-                     va="bottom" if i == 1 else "top", fontsize=6.5, color=c)
+            br = r.index.to_series().diff() > pd.Timedelta("15min")          # dashed bridge over gaps
+            rr = pd.concat([r, pd.Series(np.nan, index=r.index[br.values] - pd.Timedelta("1min"))]).sort_index()
+            axR.plot(rr.index, (rr + off).values, color=c, lw=0.9)
+            axR.text(0.99, off + (0.7 if i == 1 else -0.7), lab + (" (OpenMesh v1)" if src == "v1" else ""),
+                     transform=axR.get_yaxis_transform(), ha="right", va="bottom" if i == 1 else "top",
+                     fontsize=6.5, color=c)
         if not left:
             axR.text(1.02, OFFSET[b] - 2.5, BAND_NAME[b], transform=axR.get_yaxis_transform(), ha="left",
                      va="center", fontweight="bold", color=BASE[b], clip_on=False)
@@ -455,13 +490,14 @@ def mb_draw(ev, fig, x0f, w, left=True):
         lambda x, _: md.num2date(x).strftime("%b %-d") if md.num2date(x).hour == 0 else md.num2date(x).strftime("%H:%M")))
     for ax in (axP, axT):
         ax.tick_params(axis="x", labelbottom=False)
-    axP.set_title(E["title"], loc="left")
+    axP.set_title(E["title"], loc="left", pad=14)
     if left:
         axP.set_ylabel("Precip.\n(mm/h)"); axT.set_ylabel("$T$, $T_w$ (°C)"); axR.set_ylabel("Relative RSS (dB)")
     axR.set_xlabel("Time (ET)")
     # numbers: minimum relative RSS per trace, ASOS peak, temperature range (no paper values: informational)
     for (b, i), r in traces.items():
-        check("A3", f"{ev}: min relative RSS {b} {MB_LINKS[(b, i)][0]}/{MB_LINKS[(b, i)][1][-1]}", round(float(r.min()), 1), unit="dB")
+        src, cml, sub, _ = E["links"][(b, i)]
+        check("A3", f"{ev}: min relative RSS {b} {src} {cml}/{sub[-1]}", round(float(r.min()), 1), unit="dB")
     # the paper (abstract, Sec 5.2): V-band fades of 10 to over 20 dB in wet / mixed snow, minimal in cold dry snow.
     # Checked per precipitation type with the METAR-derived spans (d["spans"], ET). The paper's hand-set spans start
     # the Jan mixed phase at 10:00 ET; METAR reports freezing rain and ice pellets from 13:10 UTC = 08:10 ET.
@@ -489,37 +525,32 @@ def mb_draw(ev, fig, x0f, w, left=True):
     check("A3", f"{ev}: ASOS peak (5 stations, 10-min)", round(float(d["P"].loc[t0:t1].max()), 2), unit="mm/h")
     tot = lambda x, h: float(x.loc[t0:t1].sum() * h)
     check("A3", f"{ev}: ASOS total in the window", round(tot(d["P"], 1 / 6), 1), unit="mm")
-    check("A3", f"{ev}: PWS total in the window (median of {d['n_pws']} stations)", round(tot(d["PP"], 0.5), 1), unit="mm")
-    check("A3", f"{ev}: ASOS mean T range", f"{d['T'].loc[t0:t1].min():.1f} to {d['T'].loc[t0:t1].max():.1f}", unit="°C")
+    check("A3", f"{ev}: PWS total in the window (mean of {d['n_pws']} stations)", round(tot(d["PP"], 1 / 6), 1), unit="mm")
+    check("A3", f"{ev}: T range (mean of ASOS and PWS)", f"{d['T'].loc[t0:t1].min():.1f} to {d['T'].loc[t0:t1].max():.1f}", unit="°C")
     return d
 
 
-def fig11():
-    """Saves figures/fig11_multiband.{png,pdf}; prints METAR spans next to the paper's and the series the record lacks."""
+def fig11(events=None, name="fig11_multiband"):
+    """Fig 11 (default: the paper's two events and links). events: {key: dict like MB_EV[...]} to draw other events or
+    links (missing keys are taken from the paper's entry). Saves figures/<name>.{png,pdf}."""
     FIG.mkdir(exist_ok=True)
-    fig = plt.figure(figsize=(14, 6.0))
+    ev_defs = events or MB_EV
+    fig = plt.figure(figsize=(7 * len(ev_defs), 6.2))
     D = {}
-    for j, ev in enumerate(("jan", "feb")):
-        D[ev] = mb_draw(ev, fig, 0.06 + j * 0.47, 0.38, left=(j == 0))
-    h = ([Line2D([], [], color="#555555", label="ASOS precip."),
-          Line2D([], [], color="#e08a00", ls=(0, (3, 1.5)), label="PWS precip. / T (median)"),
-          Line2D([], [], color="k", label="$T$"),
-          Line2D([], [], color="k", ls=(0, (3, 1.5)), label="$T_w$"), Line2D([], [], color=SNOW, label="Snow depth (GHCN)")]
-         + [Patch(facecolor=SHADE[k], label=f"{k.capitalize()} (METAR)") for k in ("snow", "mixed", "rain")])
+    n = len(ev_defs)
+    for j, (ev, E) in enumerate(ev_defs.items()):
+        D[ev] = mb_draw(ev, fig, 0.06 + j * 0.94 / n, 0.94 / n - 0.09, left=(j == 0), E=E)
+    h = ([Line2D([], [], color="#555555", label="ASOS"), Line2D([], [], color="#9467bd", label="PWS"),
+          Line2D([], [], color="k", label="$T$"), Line2D([], [], color="k", ls=(0, (3, 1.5)), label="$T_w$"),
+          Line2D([], [], color=SNOW, label="Snow depth (GHCN)")]
+         + [Patch(facecolor=SHADE[k], label=k.capitalize()) for k in ("snow", "mixed", "rain")])
     fig.legend(handles=h, loc="upper center", ncol=8, bbox_to_anchor=(0.5, 1.0), fontsize=8)
     for ext in ("png", "pdf"):
-        fig.savefig(FIG / f"fig11_multiband.{ext}", dpi=200, bbox_inches="tight")
-    print("\nPrecipitation-type spans (ET): derived from METAR here | read off the paper figure")
-    for ev in MB_EV:
-        print(f"  {ev}:")
-        here = [f"{a:%d %H:%M}-{b:%H:%M} {k}" for a, b, k in D[ev]["spans"]
-                if b > pd.Timestamp(MB_EV[ev]["win"][0]) and a < pd.Timestamp(MB_EV[ev]["win"][1])]
-        paper = [f"{pd.Timestamp(a):%d %H:%M}-{pd.Timestamp(b):%H:%M} {k}" for a, b, k in MB_EV[ev]["paper_spans"]]
-        for k in range(max(len(here), len(paper))):
-            print(f"    {here[k] if k < len(here) else '':28s} | {paper[k] if k < len(paper) else ''}")
-    print("\nSeries the paper's Fig 11 uses that the record lacks:")
-    for m in MISSING:
-        print("  -", m)
+        fig.savefig(FIG / f"{name}.{ext}", dpi=200, bbox_inches="tight")
+    if events is None:
+        print("\nThe paper's Fig 11 also draws (not public):")
+        for m in MISSING:
+            print("  -", m)
     return fig
 
 
@@ -758,289 +789,396 @@ def gallery(df, n_rain=4, n_snow=4, pad="6h"):
     return fig, sel[cols]
 
 
-# ---- A5: post-event attenuation (accretion), the result of Fig 14 (b) and (c), from public data only. --------------
+# ---- A5: Fig 14 (b, c), post-event attenuation, by the paper's method -----------------------------------------------
+# A port of the paper's antenna study (classifier code), on public data only:
+#   grid     10 min, 2023-11-01 to 2026-03-06 (the paper's study period)
+#   classes  METAR / SPECI present weather at LGA and JFK (NYC from July 2024), the most recent report of each station
+#            at the end of each step if no older than 70 min, the most severe class (snow > mixed > rain > dry)
+#   events   wet steps less than 3 h apart joined, at least 1 h; rain when >= 80 % of the steps are rain; snow when
+#            >= 60 % are snow or mixed: cold snow if the event-mean wet-bulb (ASOS NYC / LGA / JFK median, Stull 2011)
+#            is <= -2 C, else warm (near-0 C) snow
+#   level    per sublink and step: mean of rsl_avg (rsl where rsl_avg is missing)
+#   baseline median of the dry steps in the 6 h before the event (the paper's Fig 14 run; wet = class steps +- 1 h)
+#   A        baseline - level; a link-event is kept with >= 60 % data during the event and in the first 6 h after
+#   (b)      sublink cml 18 sublink_1 (the paper's key 16.1; 66.96 GHz, 1.30 km): the paper's three events, aligned at
+#            the paper's event end (the METAR end shifted by the NYS Mesonet end: 0.58, 0.58 and 3.5 h, fixed here)
+#   (c)      K and V sublinks that saw at least one rain and one snow event (90th percentile of A during the event >=
+#            max(2 dB, 3 x the baseline spread)); share of their link-events with A >= that threshold, 1-h mean, 95 %
+#            band by bootstrap over storms (1000); dry weather = 600 pseudo-events in dry spells (seed 0)
 
-# The paper's Fig 14 comes from the classifier pipeline, which uses NYS Mesonet gauges (not public) to time the event
-# ends. This module rebuilds the same two views from the OpenMesh record alone, with every rule stated here:
-# 
-# Events  ASOS 30-min mean rate (NYC, LGA, JFK) >= 0.2 mm/h, wet spells less than 3 h apart joined, total >= 2 mm,
-#         at least 1 h long. Type from the ASOS present-weather minutes: rain when >= 80 % of the precipitating minutes
-#         are rain; snow when >= 60 % are snow, mixed or ice and some are snow (the paper's rule: snow or mixed).
-#         Wet snow / dry snow split by the event-mean wet-bulb temperature T_w (ASOS, Stull 2011): dry at <= -2 C,
-#         wet at -2 to 2 C (the paper's split); a "snow" event with T_w above 2 C is dropped.
-#         t = 0 is the end of the last wet 30-min interval. A link-event is followed until the next event starts
-#         (at least 6 h later, else the event is dropped) or for 12 h.
-# Links   every K-band and V-band sublink of 2.0.0 (80) at 10-min medians; kept: the sublinks that faded (90th
-#         percentile of A during the event >= 2 dB) in at least one rain and one snow event, as the paper's 68.
-# A       attenuation = median level over the 24 h before the event (>= 30 % valid) minus the level.
-#         Attenuated: A >= max(2 dB, 3 x the standard deviation of the 24-h baseline) (the paper's rule).
-# Dry     reference: days whose 12:00 UTC has no ASOS precipitation from 30 h before to 12 h after.
-# 
-# (b) one upper V-band link, record cml 18 sublink_1 (66.96 GHz, 1.3 km, the paper's link): a rain event and the two snow
-#     events of Fig 11 (15-17 Jan 2024, dry; 12-14 Feb 2024, wet), aligned at the event end.
-# (c) share of link-events attenuated from 6 h before to 12 h after the end, rain vs snow vs dry (95 % Wilson CI).
-
-PERIOD = ("2023-10-29", "2026-11-01 23:59")
-LINK_B = ("18", "sublink_1", "66.96 GHz, 1.3 km")
-SNOW_B = {"dry snow, 15-17 Jan 2024": "2024-01-16 06:00", "wet snow, 12-14 Feb 2024": "2024-02-13 08:00"}  # UTC
-STEPS = np.arange(-6 * 6, 12 * 6 + 1)             # 10-min steps from the event end
-H = STEPS / 6.0                                    # the same in hours
-OFFS = pd.to_timedelta(STEPS * 10, unit="min")
-AFFECTED_DB, NOISE_K, RESP_DB = 2.0, 3.0, 2.0
-ACC_COL = {"rain": "k", "snow": "#1aa7c6", "wet snow": "#7b3fa0", "dry snow": "#1aa7c6", "dry weather": "0.6"}
+STUDY = ("2023-11-01", "2026-03-06")
+STEP = pd.Timedelta("10min")
+_SKIP = ("BL", "DR", "VC")
+SEVERITY = {"dry": 0, "rain": 1, "mixed": 2, "snow": 3}
+TO_SEVERITY = {"dry": "dry", "rain": "rain", "snowmix": "mixed", "other": "mixed", "snow": "snow"}
+A5_PRE = "6h"
+A5_B_LINK = ("18", "sublink_1", "66.96 GHz, 1.30 km")
+A5_B_EVENTS = {"rain": ("2024-06-30 20:00", 0.5833), "warm snow": ("2024-02-13 04:50", 0.5833),
+               "cold snow": ("2024-01-16 01:00", 3.5)}          # start (UTC) and the paper's end shift (h)
+A5_PAPER_C = {"Rain": {0: 12.6, 2: 6.5, 6: 5.3, 12: 3.8}, "Snow": {0: 39.3, 2: 32.0, 6: 13.1, 12: 10.2},
+              "Dry weather": {0: 1.6, 2: 2.4, 6: 2.9, 12: 2.6}}
+ACC_COL = {"rain": "k", "Rain": "k", "warm snow": "#7b3fa0", "cold snow": "#1aa7c6", "Snow": "#CC79A7",
+           "Dry weather": "0.6", "Wet snow": "#7b3fa0", "Dry snow": "#1aa7c6"}
 _cache = {}
 
 
-def _wilson(k, n, z=1.96):
-    n = np.asarray(n, dtype=float)
-    p = np.where(n > 0, k / np.maximum(n, 1), np.nan)
-    n = np.where(n > 0, n, np.nan)
-    d = 1 + z ** 2 / n
-    c = (p + z ** 2 / (2 * n)) / d
-    w = z * np.sqrt(p * (1 - p) / n + z ** 2 / (4 * n ** 2)) / d
-    return p, c - w, c + w
+def paper_phase(wx):
+    """METAR present weather -> rain / snow / snowmix / other / dry (the paper's Appendix C.1)."""
+    import re
+    if not isinstance(wx, str) or wx.strip() in ("", "M"):
+        return "dry"
+    tok = [t.lstrip("+-") for t in wx.split()]
+    tok = [t for t in tok if not t.startswith(_SKIP)]
+    sn = any("SN" in t or "SG" in t for t in tok)
+    fz = any(t.startswith("FZ") and ("RA" in t or "DZ" in t) for t in tok)
+    ice = any(re.search("PL|GS|GR|IC|UP", t) for t in tok)
+    liq = any(("RA" in t or "DZ" in t) and not t.startswith("FZ") for t in tok)
+    if sn and (liq or fz or ice):
+        return "snowmix"
+    if sn:
+        return "snow"
+    if fz or ice:
+        return "other"
+    return "rain" if liq else "dry"
 
 
-def accretion_events(wet=0.2, merge="3h", min_total=2.0, min_hours=1.0, clean="6h"):
-    """The ASOS precipitation events of the record period with type, wet-bulb and the start of the next event (UTC)."""
-    if "events" in _cache:
-        return _cache["events"]
-    a, b = PERIOD
-    r = asos_rate(a, b).resample("30min").mean()
-    cat = asos_frame(a, b, ("NYC", "LGA", "JFK"), "precip_category")
-    t_air = asos_frame(a, b, ("NYC", "LGA", "JFK"), "temperature")
-    rh = asos_frame(a, b, ("NYC", "LGA", "JFK"), "relative_humidity").clip(0, 100)
-    twb = pd.Series(np.nanmean(wet_bulb(t_air.values, rh.values), axis=1), index=t_air.index)
-    t = r.index[(r >= wet).fillna(False).values]
-    grp = (t.to_series().diff() > pd.Timedelta(merge)).cumsum()
-    rows = []
-    for _, tt in t.to_series().groupby(grp.values):
-        s0, s1 = tt.iloc[0], tt.iloc[-1] + pd.Timedelta("30min")
-        total = float((r.loc[s0:s1 - pd.Timedelta("1min")] * 0.5).sum())
-        if total < min_total or (s1 - s0) < pd.Timedelta(hours=min_hours):
-            continue
-        n = pd.Series(cat.loc[s0:s1].values.ravel()).value_counts()
-        rain, snow, other = n.get("rain", 0), n.get("snow", 0), n.get("mix", 0) + n.get("ice", 0)
-        tot = rain + snow + other
-        kind = ("rain" if tot and rain / tot >= 0.8 else
-                "snow" if tot and snow > 0 and (snow + other) / tot >= 0.6 else None)
-        rows.append(dict(start=s0, end=s1, kind=kind, total_mm=round(total, 1), hours=(s1 - s0) / pd.Timedelta("1h"),
-                         twb_mean=float(twb.loc[s0:s1].mean())))
-    ev = pd.DataFrame(rows)
-    ev["next_start"] = ev.start.shift(-1).fillna(pd.Timestamp(PERIOD[1]))
-    ev["prev_end"] = ev.end.shift(1).fillna(pd.Timestamp(PERIOD[0]))
-    ev.loc[(ev.kind == "snow") & (ev.twb_mean > 2), "kind"] = None      # warm "snow" (ice pellets / hail codes)
-    ev = ev[ev.kind.notna() & (ev.next_start - ev.end >= pd.Timedelta(clean))].reset_index(drop=True)
-    ev.loc[ev.kind == "snow", "snow_class"] = np.where(ev.loc[ev.kind == "snow", "twb_mean"] <= -2, "dry snow", "wet snow")
-    dry = r.isna() | (r <= 0)
-    noon = pd.date_range(PERIOD[0], PERIOD[1], freq="D") + pd.Timedelta("12h")
-    ok = [x for x in noon if dry.loc[x - pd.Timedelta("30h"): x + pd.Timedelta("12h")].all()
-          and r.loc[x - pd.Timedelta("30h"): x + pd.Timedelta("12h")].notna().mean() > 0.9]
-    dw = pd.DataFrame(dict(start=ok, end=ok, kind="dry weather", next_start=[x + pd.Timedelta("13h") for x in ok]))
-    _cache["events"] = (ev, dw)
-    return ev, dw
+def _grid():
+    return pd.date_range(STUDY[0], STUDY[1], freq=STEP, inclusive="left")
 
 
-def _level10(cml, sub):
-    k = (cml, sub)
-    if k not in _cache:
-        _cache[k] = level(cml, sub).resample("10min").median()
-    return _cache[k]
+def city_phase():
+    """The paper's city class on the 10-min grid (Series: dry / rain / mixed / snow)."""
+    if "phase" in _cache:
+        return _cache["phase"]
+    g = _grid()
+    m = metar(None, None, ("LGA", "JFK", "NYC"))
+    m["cls"] = m.present_weather.map(paper_phase)
+    ends = pd.DataFrame({"t": g + STEP})
+    sev = {}
+    for s, r in m.groupby("station"):
+        r = r[["time", "cls"]].rename(columns={"time": "t_rep"}).sort_values("t_rep")
+        x = pd.merge_asof(ends, r, left_on="t", right_on="t_rep", direction="backward")
+        ok = (x.t - x.t_rep) <= pd.Timedelta("70min")
+        sev[s] = x.cls.where(ok).map(TO_SEVERITY).map(SEVERITY).values
+    sev = pd.DataFrame(sev, index=g)
+    sev.loc[sev.index < pd.Timestamp("2024-07-01"), "NYC"] = np.nan
+    inv = {v: k for k, v in SEVERITY.items()}
+    _cache["phase"] = sev.max(axis=1).map(inv)
+    return _cache["phase"]
 
 
-def link_events(cml, sub, ev):
-    """A(t) of one sublink for every event row: (table, traces array [n_events x len(H)])."""
-    x = _level10(cml, sub)
-    rows, tr = [], []
-    for e in ev.itertuples():
-        pre = x.loc[e.start - pd.Timedelta("24h"): e.start - pd.Timedelta("10min")]
-        if pre.notna().mean() < 0.3:
-            continue
-        base, sd = pre.median(), pre.std()
-        win = x.reindex(e.end + OFFS)
-        a = (base - win).to_numpy(dtype=float, copy=True)
-        a[(H > 0) & (win.index.values >= np.datetime64(e.next_start))] = np.nan       # stop at the next event
-        if e.kind == "dry weather":
-            dur = np.array([0.0])
-        else:
-            dur = (base - x.loc[e.start:e.end]).values
-        post6 = a[(H >= 0) & (H <= 6)]
-        cover = np.concatenate([np.isfinite(dur), np.isfinite(post6)]).mean()
-        if cover < 0.6:
-            continue
-        rows.append(dict(cml_id=cml, sublink_id=sub, kind=e.kind, start=e.start, end=e.end,
-                         snow_class=getattr(e, "snow_class", None), twb_mean=getattr(e, "twb_mean", np.nan),
-                         a_p90=np.nanpercentile(dur, 90) if np.isfinite(dur).any() else np.nan,
-                         thr=max(AFFECTED_DB, NOISE_K * (sd if np.isfinite(sd) else 0))))
-        tr.append(a)
-    return pd.DataFrame(rows), np.array(tr).reshape(len(tr), len(H))
+def wet_mask(pad="1h"):
+    ph = city_phase()
+    w = ph.isin(["rain", "snow", "mixed"])
+    n = int(pd.Timedelta(pad) / STEP)
+    return w.rolling(2 * n + 1, center=True, min_periods=1).max().astype(bool)
 
 
-def study():
-    """Every K/V sublink x event (and dry reference). Returns (table, traces) for the kept sublinks."""
-    if "study" in _cache:
-        return _cache["study"]
-    ev, dw = accretion_events()
-    m = sublink_meta(with_additional=False)
-    kv = m[m.frequency >= 20_000][["cml_id", "sublink_id"]].values
-    T, TR = [], []
-    for cml, sub in kv:
-        t, tr = link_events(str(cml), sub, pd.concat([ev, dw], ignore_index=True))
-        T.append(t); TR.append(tr)
-    T = pd.concat(T, ignore_index=True)
-    TR = np.vstack([x for x in TR if len(x)])
-    resp = T[T.kind != "dry weather"].assign(r=lambda d: d.a_p90 >= RESP_DB)
-    both = resp[resp.r].groupby(["cml_id", "sublink_id"]).kind.nunique()
-    keep = set(both[both == 2].index)
-    sel = np.array([(c, s) in keep for c, s in zip(T.cml_id, T.sublink_id)])
-    _cache["study"] = (T[sel].reset_index(drop=True), TR[sel], len(kv), len(keep))
-    return _cache["study"]
-
-
-def share():
-    """(c): share of link-events attenuated at each step, per kind, with the 95 % CI."""
-    T, TR, n_all, n_keep = study()
+def asos_grid():
+    """T and wet-bulb per ASOS station (NYC, LGA, JFK) on the grid: 10-min means, RH from the dew point (Magnus)."""
+    if "asos" in _cache:
+        return _cache["asos"]
+    g = _grid()
     out = {}
-    att = np.where(np.isfinite(TR), TR >= T.thr.values[:, None], np.nan)
-    for k in ("rain", "snow", "dry weather"):
-        z = att[(T.kind == k).values]
-        n = np.isfinite(z).sum(axis=0)
-        p, lo, hi = _wilson(np.nansum(z, axis=0), n)
-        out[k] = pd.DataFrame(dict(share=p, lo=lo, hi=hi, n=n), index=H)
-    return out, T, n_all, n_keep
+    for v in ("temperature", "dew_point"):
+        f = asos_frame(g[0], g[-1] + STEP, ("NYC", "LGA", "JFK"), v)
+        out[v] = f.resample(STEP).mean().reindex(g)
+    T, Td = out["temperature"], out["dew_point"]
+    rh = 100 * np.exp(17.625 * Td / (243.04 + Td) - 17.625 * T / (243.04 + T))
+    Twb = pd.DataFrame(wet_bulb(T.values, np.clip(rh.values, 5, 100)), index=g, columns=T.columns)
+    _cache["asos"] = (T, Twb)
+    return _cache["asos"]
 
 
-def panel_b(ax):
-    """(b): link 18 sublink_1 after the largest rain event and the two snow events of Fig 11."""
-    ev, _ = accretion_events()
-    cml, sub, lab = LINK_B
-    t, tr = link_events(cml, sub, ev)
+def kv_levels(min_ghz=20.0):
+    """Level (dBm) of every K / V sublink on the grid (DataFrame, columns 'cml/sublink'), and their metadata."""
+    if "kv" in _cache:
+        return _cache["kv"]
+    g = _grid()
+    m = sublink_meta(with_additional=False)
+    m = m[m.frequency >= min_ghz * 1e3].copy()
+    m["key"] = m.cml_id.astype(str) + "/" + m.sublink_id
+    ds = om.open_links()
+    cols = {}
+    for cml, q in m.groupby("cml_id"):
+        x = ds[["rsl", "rsl_avg"]].sel(cml_id=str(cml), time=slice(g[0], g[-1] + STEP)).load()
+        for sub in q.sublink_id:
+            v = x.rsl_avg.sel(sublink_id=sub).fillna(x.rsl.sel(sublink_id=sub)).to_series()
+            cols[f"{cml}/{sub}"] = v.resample(STEP).mean().reindex(g)
+    m["band"] = np.select([m.frequency >= 63_000, m.frequency >= 50_000], ["V-high", "V-low"], "K")
+    _cache["kv"] = (pd.DataFrame(cols, index=g), m.set_index("key"))
+    return _cache["kv"]
+
+
+def paper_events(max_gap="3h", min_hours=1.0):
+    """The paper's event catalogue (start, end, hours, kind, Twb_mean, clean_h) from the city class."""
+    if "ev14" in _cache:
+        return _cache["ev14"]
+    ph = city_phase()
+    wetc = ("rain", "snow", "mixed")
+    t = ph.index[ph.isin(wetc).values]
+    brk = np.r_[True, np.diff(t) > pd.Timedelta(max_gap)]
+    eid = np.cumsum(brk) - 1
+    rows = []
+    for e in np.unique(eid):
+        te = t[eid == e]
+        c = ph.loc[te].value_counts(normalize=True)
+        rows.append(dict(start=te[0], end=te[-1] + STEP, **{f"f_{k}": c.get(k, 0.0) for k in wetc}))
+    ev = pd.DataFrame(rows)
+    ev["hours"] = (ev.end - ev.start) / pd.Timedelta("1h")
+    ev = ev[ev.hours >= min_hours].reset_index(drop=True)
+    T, Twb = asos_grid()
+    Tm, Tw = T.median(axis=1), Twb.median(axis=1)
+    ev["T_mean"] = [Tm.loc[r.start:r.end - STEP].mean() for r in ev.itertuples()]
+    ev["Twb_mean"] = [Tw.loc[r.start:r.end - STEP].mean() for r in ev.itertuples()]
+    nxt = ev.start.shift(-1)
+    ev["clean_h"] = np.where(nxt.notna(), (nxt - ev.end) / pd.Timedelta("1h"), np.inf)
+    snow = (ev.f_snow + ev.f_mixed) >= 0.6
+    ev["kind"] = np.select([ev.f_rain >= 0.8, snow & (ev.Twb_mean <= -2.0), snow], ["rain", "cold snow", "warm snow"],
+                           "mixed")
+    ev.index.name = "event"
+    _cache["ev14"] = ev
+    return ev
+
+
+def placebo_events(ev, n=600, seed=0, pre=A5_PRE, post_max_h=48):
+    """Pseudo-events in dry weather (the paper's placebo): random durations from the events, no precipitation from `pre`
+    before to post_max_h after."""
+    rng = np.random.default_rng(seed)
+    idx = _grid()
+    wet = wet_mask().values.astype(int)
+    cw = np.r_[0, np.cumsum(wet)]
+    n_pre, n_post = int(pd.Timedelta(pre) / STEP), int(post_max_h * pd.Timedelta("1h") / STEP)
+    rows, tries = [], 0
+    while len(rows) < n and tries < 200 * n:
+        tries += 1
+        d = int(rng.choice(ev.hours.values) * pd.Timedelta("1h") / STEP)
+        i0 = int(rng.integers(n_pre, len(idx) - d - n_post))
+        if cw[i0 + d + n_post] - cw[i0 - n_pre] == 0:
+            rows.append(dict(start=idx[i0], end=idx[i0 + d], hours=d * STEP / pd.Timedelta("1h")))
+    pe = pd.DataFrame(rows).sort_values("start").reset_index(drop=True)
+    pe["kind"], pe["clean_h"], pe["Twb_mean"] = "placebo", float(post_max_h), np.nan
+    pe.index = pe.index + 100000
+    pe.index.name = "event"
+    return pe
+
+
+def paper_link_events(keys, ev, pre=A5_PRE, lead_h=12, lag_h=36, post_max_h=48, min_cover=0.6, min_pre_valid=0.3):
+    """Link x event table and traces (A from the event end), as the paper's antenna study."""
+    lv, meta = kv_levels()
+    level = lv[keys].values.T
+    idx = _grid()
+    wet = wet_mask().values
+    step_h = STEP / pd.Timedelta("1h")
+    n_pre = int(pd.Timedelta(pre) / STEP)
+    lead, lag = int(lead_h / step_h), int(lag_h / step_h)
+    rows, traces = [], []
+    for ei, e in ev.iterrows():
+        i0, i1 = idx.searchsorted(e.start), idx.searchsorted(e.end)
+        if i0 - n_pre < 0:
+            continue
+        post_h = min(post_max_h, e.clean_h)
+        i2 = min(len(idx), i1 + int(post_h / step_h))
+        pre_l = level[:, i0 - n_pre:i0]
+        drypre = ~wet[i0 - n_pre:i0]
+        for j, k in enumerate(keys):
+            x = pre_l[j][drypre]
+            if np.isfinite(x).mean() * drypre.mean() < min_pre_valid or np.isfinite(x).sum() < 6:
+                continue
+            base = np.nanmedian(x)
+            a_d = base - level[j, i0:i1]
+            a_p = base - level[j, i1:i2]
+            n6 = min(len(a_p), int(6 / step_h))
+            if np.isfinite(a_d).mean() < min_cover or n6 == 0 or np.isfinite(a_p[:n6]).mean() < min_cover:
+                continue
+            rows.append(dict(event=ei, key=k, kind=e.kind, pre_sd=np.nanstd(base - x),
+                             A_dur_p90=np.nanpercentile(a_d[np.isfinite(a_d)], 90), start=e.start, hours=e.hours,
+                             Twb_mean=e.Twb_mean, band=meta.loc[k, "band"]))
+            tr = np.full(lead + lag, np.nan, np.float32)
+            lo, hi = max(0, i1 - lead), min(len(idx), i1 + lag, i2)
+            tr[lo - (i1 - lead): hi - (i1 - lead)] = base - level[j, lo:hi]
+            traces.append(tr)
+    hours = (np.arange(lead + lag) - lead) * step_h
+    return pd.DataFrame(rows), pd.DataFrame(np.vstack(traces) if traces else np.empty((0, lead + lag)), columns=hours)
+
+
+def persistence(L, tr, classes, smooth_h=1.0, n_boot=1000, seed=0, affected_db=2.0, noise_k=3.0, seen_only=True):
+    """Share of link-events with A(t) >= max(affected_db, noise_k x baseline spread), per class (the paper's)."""
+    hours = tr.columns.values.astype(float)
+    w = max(1, int(round(smooth_h / np.diff(hours[:2])[0])))
+    sm = lambda a: pd.DataFrame(a.T).rolling(w, center=True, min_periods=1).mean().values.T
+    rng = np.random.default_rng(seed)
+    out = {}
+    for lab, kinds in classes.items():
+        m = L.kind.isin(kinds).to_numpy(copy=True)
+        if seen_only:
+            seen = L.A_dur_p90.to_numpy() >= np.maximum(affected_db, noise_k * L.pre_sd.fillna(0).to_numpy())
+            m = m & (seen | L.kind.str.startswith("placebo").to_numpy())
+        Z = tr.values[m]
+        thr = np.maximum(affected_db, noise_k * L.pre_sd.fillna(0).values[m])[:, None]
+        att = np.where(np.isfinite(Z), (Z >= thr).astype(float), np.nan)
+        ue, inv = np.unique(L.event.values[m], return_inverse=True)
+        N = np.zeros((len(ue), len(hours))); D = np.zeros_like(N)
+        np.add.at(N, inv, np.nan_to_num(att)); np.add.at(D, inv, np.isfinite(att).astype(float))
+        share = sm((N.sum(0) / np.where(D.sum(0) > 0, D.sum(0), np.nan))[None])[0]
+        b = rng.integers(0, len(ue), (n_boot, len(ue)))
+        Nb, Db = N[b].sum(1), D[b].sum(1)
+        draws = sm(Nb / np.where(Db > 0, Db, np.nan))
+        out[lab] = dict(mean=share, lo=np.nanpercentile(draws, 2.5, axis=0), hi=np.nanpercentile(draws, 97.5, axis=0),
+                        events=len(ue), link_events=int(m.sum()), links=len(set(L.key.values[m])))
+    return hours, out
+
+
+def study14():
+    """Everything Fig 14 b / c and A5+ need: events, placebo, link-events of all K/V sublinks, the common sublinks."""
+    if "study14" in _cache:
+        return _cache["study14"]
+    ev = paper_events()
+    lv, meta = kv_levels()
+    keys = list(lv.columns[lv.notna().sum() >= 1000])
+    allev = pd.concat([ev, placebo_events(ev)])
+    L, tr = paper_link_events(keys, allev)
+    seen = L.A_dur_p90 >= np.maximum(2.0, 3.0 * L.pre_sd.fillna(0))
+    det = L[seen]
+    nr = det[det.kind.eq("rain")].groupby("key").size()
+    nsn = det[det.kind.isin(["warm snow", "cold snow"])].groupby("key").size()
+    common = sorted(set(nr.index) & set(nsn.index))
+    _cache["study14"] = (ev, L, tr, common, keys)
+    return _cache["study14"]
+
+
+def _panel_b(ax, link=A5_B_LINK, events=A5_B_EVENTS):
+    ev, L, tr, common, keys = study14()
+    key = f"{link[0]}/{link[1]}"
+    hours = tr.columns.values.astype(float)
+    names = {"rain": "Rain", "warm snow": "Near-0 °C snow", "cold snow": "Cold snow"}
     curves = {}
-    rn = t[(t.kind == "rain") & ((t.end + pd.Timedelta("12h")) <= ev.set_index("end").loc[t.end, "next_start"].values)]
-    if len(rn):
-        i = rn.a_p90.idxmax()
-        curves[f"rain, {t.at[i, 'start']:%-d %b %Y}"] = tr[i]
-    for name, when in SNOW_B.items():
-        hit = t[(t.start <= pd.Timestamp(when)) & (t.end >= pd.Timestamp(when))]
-        if len(hit):
-            curves[name] = tr[hit.index[0]]
-    for name, a in curves.items():
-        c = ACC_COL["rain"] if name.startswith("rain") else ACC_COL[name.split(",")[0]]
-        y = pd.Series(a, index=H).rolling(3, center=True, min_periods=1).median()
-        ax.plot(H, y, color=c, lw=2, label=name)
-    ax.axvline(0, color="0.4", lw=1, ls="--"); ax.axhline(0, color="0.7", lw=0.8)
-    ax.set_xlim(-6, 12); ax.set_xticks([-6, 0, 6, 12])
-    ax.set_xlabel("Hours from the event end"); ax.set_ylabel("Attenuation A (dB)")
-    ax.set_title(f"(b) record cml {cml} {sub}: {lab}", loc="left", fontsize=9.5)
-    ax.legend(fontsize=7.5, loc="upper right"); ax.grid(alpha=.4)
+    for kind, (start, shift) in events.items():
+        sel = L[(L.key == key) & (L.kind == kind) & (L.start == pd.Timestamp(start))]
+        if not len(sel):
+            print(f"(b) no link-event for {key} {kind} {start}")
+            continue
+        a = tr.loc[sel.index[0]].values
+        x = hours + shift
+        y = pd.Series(a).rolling(3, center=True, min_periods=1).median().values
+        ax.plot(x, y, color=ACC_COL[kind], lw=1.8, label=f"{names[kind]}, {pd.Timestamp(start):%-d %b %Y}")
+        curves[kind] = (x, a)
+    ax.axvspan(-12, 0, color="0.93", lw=0, zorder=0)
+    ax.axvline(0, color="k", lw=0.6); ax.axhline(0, color="k", lw=0.4)
+    ax.set_xlim(-12, 12); ax.set_xticks([-12, -6, 0, 6, 12]); ax.set_ylim(-2.5, 26)
+    ax.set_xlabel("Hours since event end"); ax.set_ylabel("Attenuation (dB)")
+    ax.set_title(f"(b) cml {link[0]} {link[1]}: {link[2]}", loc="left", fontsize=9.5)
+    ax.legend(fontsize=7.5, loc="upper right"); ax.grid(alpha=.3)
     return curves
 
 
-def fig14():
-    """Saves figures/fig14bc_post_event.{png,pdf} and checks the paper's two statements."""
+def _panel_c(ax, keys=None, classes=None):
+    ev, L, tr, common, allkeys = study14()
+    keys = common if keys is None else keys
+    classes = classes or {"Rain": ["rain"], "Snow": ["warm snow", "cold snow"], "Dry weather": ["placebo"]}
+    m = L.key.isin(keys).values
+    h, P = persistence(L[m].reset_index(drop=True), tr[m].reset_index(drop=True), classes)
+    sel = (h >= -6) & (h <= 12)
+    for lab, d in P.items():
+        ax.fill_between(h[sel], 100 * d["lo"][sel], 100 * d["hi"][sel], color=ACC_COL[lab], alpha=.18, lw=0)
+        ax.plot(h[sel], 100 * d["mean"][sel], color=ACC_COL[lab], lw=1.8,
+                label=f"{lab} ({d['events']} {'pseudo-events' if lab == 'Dry weather' else 'storms'})")
+    ax.axvline(0, color="k", lw=0.6)
+    ax.set_xlim(-6, 12); ax.set_xticks([-6, 0, 6, 12]); ax.set_ylim(0, None)
+    ax.set_xlabel("Hours since event end"); ax.set_ylabel("Link-events attenuated (%)")
+    ax.set_title(f"(c) {len(set(keys))} K/V sublinks", loc="left", fontsize=9.5)
+    ax.legend(fontsize=7.5); ax.grid(alpha=.3)
+    return h, P
+
+
+def fig14(link=A5_B_LINK, events=A5_B_EVENTS, keys=None, classes=None, name="fig14bc_post_event"):
+    """Fig 14 b, c. Defaults: the paper's link, events and sublinks. Other choices: link=(cml, sublink, label),
+    events={kind: (start UTC, end shift h)} from paper_events(), keys=[...] ('cml/sublink'), classes={label: [kinds]}.
+    Saves figures/<name>.{png,pdf}."""
     fig, (axb, axc) = plt.subplots(1, 2, figsize=(10, 3.6))
-    curves = panel_b(axb)
-    at = lambda a, h: float(np.nanmedian(a[(H >= h - 0.25) & (H <= h + 0.25)]))
-    # the paper (Sec 5.3, its own event ends): rain below 1 dB within ~30 min; wet snow ~11 dB at the end, ~3 dB at
-    # +2 h; dry snow 7-9 dB through the next 12 h
-    paper_b = {("rain", 0.5): "< 1", ("wet snow", 0): "~11", ("wet snow", 2): "~3", ("dry snow", 2): "7-9",
-               ("dry snow", 6): "7-9", ("dry snow", 12): "7-9"}
-    for name, a in curves.items():
-        kind = "rain" if name.startswith("rain") else name.split(",")[0]
-        for h in (0, 0.5, 2, 6, 12):
-            p = paper_b.get((kind, h))
-            check("A5", f"(b) {kind}: A at +{h:g} h" + (f" (paper {p} dB)" if p else ""), round(at(a, h), 1), unit="dB")
-    names = list(curves)
-    r_ = [n for n in names if n.startswith("rain")]
-    if r_ and all(n in curves for n in SNOW_B):
-        a6 = {k: at(curves[k], 6) for k in names}
-        order = (a6[list(SNOW_B)[0]] > a6[list(SNOW_B)[1]] > a6[r_[0]])
-        check("A5", "(b) A at +6 h: dry snow > wet snow > rain", "yes" if order else "no", "yes")
-    sh, T, n_all, n_keep = share()
-    for k, d in sh.items():
-        axc.fill_between(d.index, d.lo * 100, d.hi * 100, color=ACC_COL[k], alpha=.15, lw=0)
-        n_ev = int((T.kind == k).sum())
-        axc.plot(d.index, d.share * 100, color=ACC_COL[k], lw=2, label=f"{k} ({n_ev} link-events)")
-    axc.axvline(0, color="0.4", lw=1, ls="--")
-    axc.set_xlim(-6, 12); axc.set_xticks([-6, 0, 6, 12]); axc.set_ylim(0, None)
-    axc.set_xlabel("Hours from the event end"); axc.set_ylabel("Link-events attenuated (%)")
-    axc.set_title(f"(c) {n_keep} of {n_all} K/V sublinks (faded in rain and snow)", loc="left", fontsize=9.5)
-    axc.legend(fontsize=7.5); axc.grid(alpha=.4)
-    fig.suptitle("A5 (Fig 14b, c): post-event attenuation, public data only (ASOS / METAR event ends)", x=0.01,
-                 ha="left", fontsize=10)
-    v = lambda k, h: round(float(sh[k].share.loc[h]) * 100, 1)
-    check("A5", "(c) sublinks kept (paper: 68)", n_keep)
-    for k in ("snow", "rain"):
-        n = int((T.kind == k).sum())
-        check("A5", f"(c) {k}: link-events", n)
-    paper = {("snow", 0): 40, ("rain", 0): 13, ("snow", 12): 10, ("rain", 12): 4}
-    for (k, h), p in paper.items():
-        check("A5", f"(c) {k}: % attenuated at +{h} h (paper ~{p} %)", v(k, h), unit="%")
-    check("A5", "(c) dry weather: % attenuated, median over the window (paper ~3 %)",
-          round(float(sh["dry weather"].share.median()) * 100, 1), unit="%")
-    for h in (0, 3, 6, 12):
-        check("A5", f"(c) snow share > rain share at +{h} h", "yes" if v("snow", h) > v("rain", h) else "no", "yes")
-    FIG.mkdir(exist_ok=True)
-    for ext in ("png", "pdf"):
-        fig.savefig(FIG / f"fig14bc_post_event.{ext}", dpi=200, bbox_inches="tight")
-    return pd.DataFrame({k: d.share.loc[[-6, 0, 1, 2, 3, 6, 12]] * 100 for k, d in sh.items()}).round(1)
+    curves = _panel_b(axb, link, events)
+    h, P = _panel_c(axc, keys, classes)
+    fig.suptitle("A5 (Fig 14b, c): post-event attenuation", x=0.01, ha="left", fontsize=10)
+    _save(fig, name)
+    if link == A5_B_LINK and events == A5_B_EVENTS and keys is None and classes is None:
+        at = lambda x, a, t, w=0.25: float(np.nanmean(a[np.abs(x - t) <= w]))
+        if "rain" in curves:
+            x_, a_ = curves["rain"]
+            below = x_[(x_ >= 0) & (pd.Series(a_).rolling(3, center=True, min_periods=1).median().values <= 1.0)]
+            check("A5", "(b) rain: hours from the end until A <= 1 dB (1-dB steps; paper: about 0.5)",
+                  round(float(below.min()), 2) if len(below) else float("nan"), ("<=", 1.0), unit="h")
+        if "warm snow" in curves:
+            check("A5", "(b) near-0 C snow: A at the end (paper ~11)", round(at(*curves["warm snow"], 0.0), 1), unit="dB")
+            check("A5", "(b) near-0 C snow: A at +2 h (paper ~3)", round(at(*curves["warm snow"], 2.0), 1), unit="dB")
+        if "cold snow" in curves:
+            for t in (2, 6, 11.5):
+                check("A5", f"(b) cold snow: A at +{t:g} h (paper 7-9)", round(at(*curves["cold snow"], t), 1),
+                      unit="dB")
+        check("A5", "(c) sublinks (paper: 68; some of its links are not in 2.0.0)", len(set(keys or study14()[3])))
+        for lab, ref in A5_PAPER_C.items():
+            for t, v in ref.items():
+                check("A5", f"(c) {lab}: % attenuated at +{t} h", round(100 * float(P[lab]["mean"][np.argmin(np.abs(h - t))]), 1),
+                      v, 3.0, "%")
+        check("A5", "(c) storms, rain (paper: 97)", P["Rain"]["events"], 97, 10)
+        check("A5", "(c) storms, snow (paper: 15)", P["Snow"]["events"], 15, 3)
+    return pd.DataFrame({lab: {t: round(100 * float(d["mean"][np.argmin(np.abs(h - t))]), 1)
+                               for t in (-3, 0, 2, 6, 12)} for lab, d in P.items()})
 
 
-# ---- A5 extra: more antenna views (recovery time; wet vs dry snow) ---------------------------------------------------
+# ---- A5+: more antenna views (beyond the paper) ------------------------------------------------------------------
 
-def recovery_hours(a, steps_hold=6, below_db=1.0):
-    """Hours from the event end until A stays below `below_db` for `steps_hold` 10-min steps (NaN: not within 12 h)."""
-    post = a[H >= 0]
-    ok = np.isfinite(post) & (post < below_db)
-    for i in range(len(post) - steps_hold + 1):
-        if ok[i:i + steps_hold].all():
-            return H[H >= 0][i]
-    return np.nan
+def recovery_hours(a, hours, thr=1.0, hold_h=1.0):
+    """Hours from the event end until A stays below thr for hold_h (NaN: not within the trace)."""
+    post = a[hours >= 0]
+    n = max(1, int(round(hold_h / np.diff(hours[:2])[0])))
+    ok = np.where(np.isfinite(post), post < thr, False).astype(float)
+    run = np.convolve(ok, np.ones(n), "valid") == n if len(ok) >= n else np.array([False])
+    return hours[hours >= 0][np.argmax(run)] if run.any() else np.nan
 
 
-def fig14_extra():
-    """Antenna views beyond the paper, from the same link-events as Fig 14c (A5):
-    (a) time to recover (A below 1 dB for 1 h) after rain, wet snow and dry snow, as an ECDF (not recovered within
-    12 h: right of the axis); (b) share of attenuated link-events after wet vs. dry snow vs. rain.
-    Saves figures/fig14x_antenna_extra.{png,pdf}."""
-    T, TR, n_all, n_keep = study()
-    cls = np.where(T.kind == "rain", "rain", np.where(T.snow_class == "dry snow", "dry snow",
-                   np.where(T.snow_class == "wet snow", "wet snow", "")))
-    rec = np.array([recovery_hours(a) for a in TR])
-    resp = (T.a_p90 >= RESP_DB).values
+def fig14_extra(keys=None, name="fig14x_antenna_extra"):
+    """(a) recovery time (A below 1 dB for 1 h) after rain, near-0 C snow and cold snow, link-events that faded;
+    (b) share attenuated, near-0 C vs. cold snow vs. rain (same sublinks as Fig 14c)."""
+    ev, L, tr, common, allkeys = study14()
+    keys = common if keys is None else keys
+    m = L.key.isin(keys).values
+    Lk, tk = L[m].reset_index(drop=True), tr[m].reset_index(drop=True)
+    hours = tk.columns.values.astype(float)
+    seen = (Lk.A_dur_p90 >= np.maximum(2.0, 3.0 * Lk.pre_sd.fillna(0))).values
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.6))
     out = {}
-    for k in ("rain", "wet snow", "dry snow"):
-        m = (cls == k) & resp
-        r = np.where(np.isnan(rec[m]), np.inf, rec[m])
-        if not m.any():
+    for k in ("rain", "warm snow", "cold snow"):
+        sel = (Lk.kind == k).values & seen
+        if not sel.any():
             continue
+        r = np.array([recovery_hours(a, hours) for a in tk.values[sel]])
+        r = np.where(np.isnan(r), np.inf, r)
         x = np.sort(r); y = np.arange(1, len(x) + 1) / len(x)
-        a1.step(np.where(np.isinf(x), 12.5, x), y * 100, where="post", color=ACC_COL[k], lw=2,
-                label=f"{k} ({m.sum()} link-events that faded)")
-        out[k] = dict(n=int(m.sum()), median_h=float(np.median(r)), within_1h=float(np.mean(r <= 1) * 100),
-                      not_in_12h=float(np.mean(np.isinf(r)) * 100))
-        att = np.where(np.isfinite(TR[cls == k]), TR[cls == k] >= T.thr.values[cls == k][:, None], np.nan)
-        n = np.isfinite(att).sum(axis=0)
-        p, lo, hi = _wilson(np.nansum(att, axis=0), n)
-        a2.fill_between(H, lo * 100, hi * 100, color=ACC_COL[k], alpha=.15, lw=0)
-        a2.plot(H, p * 100, color=ACC_COL[k], lw=2, label=f"{k} ({int((cls == k).sum())} link-events)")
-    a1.set_xlim(0, 12.5); a1.set_xticks([0, 1, 3, 6, 12]); a1.set_ylim(0, 100)
+        a1.step(np.where(np.isinf(x), 36.5, x), y * 100, where="post", color=ACC_COL[k], lw=2,
+                label=f"{k} ({sel.sum()} faded link-events)")
+        out[k] = dict(n=int(sel.sum()), median_h=float(np.median(r)), within_1h=float(np.mean(r <= 1) * 100),
+                      not_in_12h=float(np.mean(r > 12) * 100))
+    a1.set_xlim(0, 24); a1.set_xticks([0, 1, 3, 6, 12, 24]); a1.set_ylim(0, 100)
     a1.set_xlabel("Hours from the event end to recovery (A < 1 dB for 1 h)"); a1.set_ylabel("Link-events recovered (%)")
-    a1.set_title("(a) recovery time", loc="left", fontsize=9.5); a1.legend(fontsize=7.5, loc="lower right"); a1.grid(alpha=.4)
-    a2.axvline(0, color="0.4", lw=1, ls="--"); a2.set_xlim(-6, 12); a2.set_xticks([-6, 0, 6, 12]); a2.set_ylim(0, None)
-    a2.set_xlabel("Hours from the event end"); a2.set_ylabel("Link-events attenuated (%)")
-    a2.set_title("(b) wet vs. dry snow vs. rain", loc="left", fontsize=9.5); a2.legend(fontsize=7.5); a2.grid(alpha=.4)
-    fig.suptitle("A5+ (beyond the paper): antenna recovery after rain, wet snow and dry snow", x=0.01, ha="left",
-                 fontsize=10)
+    a1.set_title("(a) recovery time", loc="left", fontsize=9.5); a1.legend(fontsize=7.5, loc="lower right")
+    a1.grid(alpha=.3)
+    h, P = persistence(Lk, tk, {"Rain": ["rain"], "Wet snow": ["warm snow"], "Dry snow": ["cold snow"],
+                                "Dry weather": ["placebo"]})
+    sel = (h >= -6) & (h <= 12)
+    for lab, d in P.items():
+        a2.fill_between(h[sel], 100 * d["lo"][sel], 100 * d["hi"][sel], color=ACC_COL[lab], alpha=.15, lw=0)
+        a2.plot(h[sel], 100 * d["mean"][sel], color=ACC_COL[lab], lw=1.8, label=f"{lab} ({d['events']})")
+    a2.axvline(0, color="k", lw=0.6); a2.set_xlim(-6, 12); a2.set_ylim(0, None)
+    a2.set_xlabel("Hours since event end"); a2.set_ylabel("Link-events attenuated (%)")
+    a2.set_title("(b) near-0 °C (wet) vs. cold (dry) snow", loc="left", fontsize=9.5); a2.legend(fontsize=7.5)
+    a2.grid(alpha=.3)
+    fig.suptitle("A5+ (beyond the paper): antenna recovery after rain, near-0 °C snow and cold snow", x=0.01,
+                 ha="left", fontsize=10)
     for k, v in out.items():
         check("A5+", f"{k}: median recovery time ({v['n']} faded link-events)", round(v["median_h"], 1), unit="h")
         check("A5+", f"{k}: % recovered within 1 h", round(v["within_1h"], 1), unit="%")
         check("A5+", f"{k}: % not recovered within 12 h", round(v["not_in_12h"], 1), unit="%")
-    if {"rain", "wet snow", "dry snow"} <= set(out):
-        o = out["dry snow"]["median_h"] > out["wet snow"]["median_h"] > out["rain"]["median_h"]
-        check("A5+", "median recovery: dry snow > wet snow > rain", "yes" if o else "no")
-    _save(fig, "fig14x_antenna_extra")
+    _save(fig, name)
     return pd.DataFrame(out).T.round(1)
 
 
@@ -1051,179 +1189,232 @@ def _save(fig, name):
 
 
 # ---- A6: Fig 14a, upper V-band links after the cold snow of 25-26 January 2026 ---------------------------------------
-# The paper's five links come from the raw network archive; three are airFiber 60 LR radios missing from 2.0.0. Here:
-# the five upper V-band paths of the record with the deepest fade in the snowy interval (one sublink per path, >= 80 %
-# of the window), relative RSS = level - 75th percentile of the window (the paper's reference), offset by 10 dB.
-# Recovery marker: the first time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB.
+# As the paper's figure script: the five links of the paper's panel (identified by matching the raw network archive),
+# relative RSS = level - 75th percentile of the plotted window, offset by 5 dB; recovery (red diamond) = the first
+# time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB. One link is in OpenMesh
+# v2.0.0 (cml 12); the other four come from data/coldsnow_2026-01_vband.csv (three airFiber 60 LR radios and one Wave
+# Nano path, not in 2.0.0). Precipitation: ASOS mean of the 5 stations; T and T_w from ASOS (the paper: NYS Mesonet).
 
-A6_WIN = ("2026-01-24 07:00", "2026-01-27 05:30")        # ET, as the paper
+A6_WIN = ("2026-01-24 07:08", "2026-01-27 05:29")        # ET, as the paper
 A6_SNOW = ("2026-01-25 07:00", "2026-01-26 02:00")       # ET, the paper's snowy interval
+A6_LINKS = [  # (source, id, sublink, label)
+    ("additional", "B1", None, "67.0 GHz, 2.1 km"), ("record", "12", "sublink_1", "68.0 GHz, 4.4 km"),
+    ("additional", "B2", None, "67.0 GHz, 1.6 km"), ("additional", "B3", None, "65.9 GHz, 2.8 km"),
+    ("additional", "B4", None, "65.9 GHz, 2.2 km")]
+A6_CSV = DATA / "coldsnow_2026-01_vband.csv"
 
 
-def fig14a(n=5):
-    """Saves figures/fig14a_cold_snow_links.{png,pdf}; returns the picked links with fade and recovery delay."""
-    x0, x1 = pd.Timestamp(A6_WIN[0]), pd.Timestamp(A6_WIN[1])
-    s0, s1 = pd.Timestamp(A6_SNOW[0]), pd.Timestamp(A6_SNOW[1])
-    au, bu = et_to_utc(A6_WIN[0]), et_to_utc(A6_WIN[1])
+def _a6_series(src, i, sub, a, b):
+    if src == "additional":
+        d = pd.read_csv(A6_CSV, parse_dates=["time_utc"])
+        return d[d.series == i].set_index("time_utc").rsl_dbm.loc[a:b]
+    return level(i, sub, a, b)
+
+
+def _a6_deepest(n, x0, x1, s0, s1, au, bu):
+    """The n upper V-band paths of the record with the deepest fade in the snowy interval (one sublink per path)."""
     m = sublink_meta(with_additional=False)
-    m = m[(m.frequency >= 63_000)]
-    cand = []
-    for cml, g in m.groupby("cml_id"):
+    out = []
+    for cml, g in m[m.frequency >= 63_000].groupby("cml_id"):
         best = None
         for sub in g.sublink_id:
-            s = to_et(level(cml, sub, au, bu).resample("10min").median())
-            if s.loc[x0:x1].notna().mean() < 0.8:
+            s = to_et(level(cml, sub, au, bu))
+            if s.loc[x0:x1].resample("10min").median().notna().mean() < 0.8:
                 continue
             r = s - s.loc[x0:x1].quantile(0.75)
-            fade = float(r.loc[s0:s1].rolling(12, min_periods=6).median().min())
+            fade = float(r.loc[s0:s1].rolling("2h").median().min())
             if best is None or fade < best[0]:
-                best = (fade, sub, r)
+                row = g[g.sublink_id == sub].iloc[0]
+                best = (fade, ("record", str(cml), sub, f"cml {cml} {sub}: {row.frequency / 1e3:.1f} GHz, "
+                                                          f"{row.length / 1e3:.1f} km"))
         if best:
-            row = g[g.sublink_id == best[1]].iloc[0]
-            cand.append(dict(cml_id=cml, sublink_id=best[1], fade=best[0], r=best[2],
-                             label=f"{row.frequency / 1e3:.1f} GHz, {row.length / 1e3:.1f} km"))
-    pick = sorted(cand, key=lambda c: c["fade"])[:n]
-    rate = to_et(asos_rate(au, bu, ("EWR", "JFK", "LGA", "NYC", "TEB")).resample("10min").mean())
-    T = asos_frame(au, bu, ("EWR", "JFK", "LGA", "NYC", "TEB"), "temperature").mean(axis=1)
-    T = to_et(T.resample("10min").mean())
+            out.append(best)
+    return [b for _, b in sorted(out)[:n]]
+
+
+def fig14a(links=None, win=A6_WIN, snow=A6_SNOW, pick=None, n=5, name="fig14a_cold_snow_links"):
+    """Fig 14a. Default: the paper's five links, window and snowy interval. links: a list like A6_LINKS;
+    pick="deepest": the n record paths with the deepest fade instead. Saves figures/<name>.{png,pdf}."""
+    OFF = 5                                                   # the paper's offset between traces (dB)
+    x0, x1 = pd.Timestamp(win[0]), pd.Timestamp(win[1])
+    s0, s1 = pd.Timestamp(snow[0]), pd.Timestamp(snow[1])
+    au, bu = et_to_utc(win[0]) - pd.Timedelta("1h"), et_to_utc(win[1]) + pd.Timedelta("1h")
+    links = _a6_deepest(n, x0, x1, s0, s1, au, bu) if pick == "deepest" else (links or A6_LINKS)
+    ids = ("EWR", "JFK", "LGA", "NYC", "TEB")
+    rate = to_et(asos_rate(au, bu, ids).resample("10min").mean())
+    T = asos_frame(au, bu, ids, "temperature")
+    RH = asos_frame(au, bu, ids, "relative_humidity").clip(0, 100)
+    Tw = to_et(pd.DataFrame(wet_bulb(T.values, RH.values), index=T.index).mean(axis=1).resample("10min").mean())
+    T = to_et(T.mean(axis=1).resample("10min").mean())
     fig, (axp, axt, ax) = plt.subplots(3, 1, figsize=(8, 6.4), sharex=True, gridspec_kw=dict(height_ratios=[1, 1, 4]))
     for a_ in (axp, axt, ax):
         a_.axvspan(s0, s1, color="#d4e8fb", lw=0, zorder=0)
     axp.plot(rate.index, rate.values, color="0.3", lw=1); axp.set_ylabel("ASOS\nmm/h")
-    axt.plot(T.index, T.values, color="k", lw=1); axt.axhline(0, color="0.5", lw=0.6, ls=":"); axt.set_ylabel("T (°C)")
+    axt.plot(T.index, T.values, color="k", lw=1); axt.plot(Tw.index, Tw.values, color="k", lw=1, ls=(0, (3, 1.5)))
+    axt.axhline(0, color="0.5", lw=0.6, ls=":"); axt.set_ylabel("$T$, $T_w$ (°C)")
     rows = []
-    for i, c in enumerate(pick):
-        y = c["r"].loc[x0:x1]
-        ax.axhline(-10 * i, color="0.6", lw=0.6, ls=(0, (3, 2)))
-        ax.plot(y.index, y.values - 10 * i, color=COLORS[i % len(COLORS)], lw=0.9)
-        ax.text(x0 + pd.Timedelta("1h"), -10 * i + 0.8, f"cml {c['cml_id']} {c['sublink_id']}: {c['label']}",
-                fontsize=8, color=COLORS[i % len(COLORS)], path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
-        sm = c["r"].rolling(6, center=True, min_periods=3).mean().loc[s1:]
-        rec = sm[sm >= -0.5].index.min() if (sm >= -0.5).any() else pd.NaT
+    for i, (src, lid, sub, lab) in enumerate(links):
+        s = to_et(_a6_series(src, lid, sub, au, bu))
+        r = s - s.loc[x0:x1].quantile(0.75)
+        y = r.loc[x0:x1]
+        ax.axhline(-OFF * i, color="0.6", lw=0.6, ls=(0, (3, 2)))
+        br = y.index.to_series().diff() > pd.Timedelta("15min")
+        yy = pd.concat([y, pd.Series(np.nan, index=y.index[br.values] - pd.Timedelta("1min"))]).sort_index()
+        ax.plot(yy.index, yy.values - 10 * i, color=COLORS[i % len(COLORS)], lw=0.9)
+        ax.text(x1 - pd.Timedelta("1h"), -OFF * i - 0.6, lab + (" (additional)" if src == "additional" else ""),
+                fontsize=8, ha="right", va="top", color=COLORS[i % len(COLORS)], path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
+        sm = r.rolling("1h", center=True).mean().loc[s1:x1]
+        ok = sm[sm >= -0.5]
+        rec = ok.index[0] if len(ok) else pd.NaT
         if pd.notna(rec):
-            ax.plot(rec, float(sm.loc[rec]) - 10 * i, marker="D", color="#d62728", ms=6, zorder=5)
-        rows.append(dict(link=f"cml {c['cml_id']} {c['sublink_id']}", label=c["label"], fade_db=round(c["fade"], 1),
-                         recovery_h_after_end=round((rec - s1) / pd.Timedelta("1h"), 1) if pd.notna(rec) else np.nan))
-    ax.set_xlim(x0, x1); ax.set_ylabel("Relative RSS (dB), offset 10 dB"); ax.set_xlabel("Time (ET)")
+            ax.plot(rec, float(ok.iloc[0]) - 10 * i, marker="D", color="#d62728", ms=6, zorder=5)
+        rows.append(dict(link=lab, source=src if src == "additional" else f"cml {lid} {sub}",
+                         fade_db=round(float(r.loc[s0:s1].rolling("2h").median().min()), 1),
+                         recovery=rec, recovery_h_after_end=round((rec - s1) / pd.Timedelta("1h"), 1)
+                         if pd.notna(rec) else np.nan))
+    ax.set_xlim(x0, x1); ax.set_ylabel("Relative RSS (dB), offset 5 dB"); ax.set_xlabel("Time (ET)")
     ax.xaxis.set_major_locator(mdates.HourLocator(byhour=[0, 12]))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %-d\n%H:%M"))
     for a_ in (axp, axt, ax):
         a_.grid(axis="x", alpha=.4)
-    axp.set_title("A6 (Fig 14a): upper V-band paths of the record after the cold snow of 25-26 Jan 2026 "
-                  "(red diamonds: recovery)", loc="left", fontsize=9.5)
+    axp.set_title(f"A6 (Fig 14a): upper V-band links after the snow of {s0:%-d %b %Y} (red diamonds: recovery)",
+                  loc="left", fontsize=9.5)
     t = pd.DataFrame(rows).set_index("link")
-    late = int((t.recovery_h_after_end.fillna(99) > 3).sum())
-    check("A6", "links recovering > 3 h after the snow ends (paper: hours, most links)", late, (">=", 3))
-    check("A6", "links not recovered by the end of the window (paper: the bottom link)",
-          int(t.recovery_h_after_end.isna().sum()))
-    check("A6", "air temperature max during the window (paper: below freezing)",
-          round(float(T.loc[x0:x1].max()), 1), unit="°C")
-    _save(fig, "fig14a_cold_snow_links")
+    if links is A6_LINKS or links == A6_LINKS:
+        late = int((t.recovery_h_after_end.fillna(99) > 3).sum())
+        check("A6", "links recovering > 3 h after the snow ends (paper: hours, most links)", late, (">=", 3))
+        check("A6", "links not recovered in the window (paper: the bottom link)",
+              int(t.recovery_h_after_end.isna().sum()), 1, 0)
+        check("A6", "the link not recovered is the bottom one", "yes" if (t.recovery_h_after_end.isna().iloc[-1]
+              and t.recovery_h_after_end.isna().sum() == 1) else "no", "yes")
+        check("A6", "air temperature max in the window (paper: below freezing)", round(float(T.loc[x0:x1].max()), 1),
+              ("<=", 0.0), unit="°C")
+    _save(fig, name)
     return t
 
 
 # ---- A7: Fig 15, attenuation vs. path length, during and after the event ----------------------------------------------
-# Events, types and the baseline as A5 (ASOS / METAR). During: the 30-min intervals of the event with an ASOS rate
-# >= 1 mm/h (the paper's rule); after: the first 30 min after rain, the first hour after snow (the paper's windows).
-# A sublink-event counts when its 24-h baseline is quiet (std <= 1 dB) and it has data in the window. Each point is a
-# sublink's average over the storms of a class (the paper: "each point is a link's storm average"). Upper V-band (red)
-# and sub-6 GHz (blue); lines are least-squares fits (slope in dB/km).
+# As the paper: its storm parts (a storm split into rain / wet snow / dry snow by 30-min labels), the 30-min intervals
+# of each part with a city rate >= 1 mm/h, and the post-event windows (rain: the first 30 min after the METAR end;
+# snow: the first hour after the all-clear end; only for the class of the storm's last labeled interval). The labels,
+# rates and all-clear ends come from NYS Mesonet (not public), so the paper's selected times are kept in
+# data/paper_fig15_parts.csv and data/paper_fig15_steps.csv (times only). Everything else is computed here from
+# OpenMesh v2.0.0: baseline = median of the dry 10-min steps in the 6 h before the storm (>= 3), A = baseline - level,
+# "during" = mean A over the selected steps (>= 6 steps), "after" = mean A over the post window. Upper V-band and
+# sub-6 GHz sublinks, without the paper's quality-check exclusions (data/paper_fig15_qc_excluded.csv: sublinks whose
+# series duplicates another, or V-band links that see none of their rain storms), and only the paper's sublinks
+# (data/paper_fig15_points.csv: the sublink x storm-part pairs that passed its link-event checks; 318 of its 326
+# sublinks are in 2.0.0). Each point: a sublink's mean over
+# the storm parts of the class (snow: wet and dry pooled); lines: least-squares fits.
 
-A7_BANDS = {"upper V-band": (63_000, 71_000, "#c0392b"), "sub-6 GHz": (0, 6_000, "#2e86c1")}
-A7_POST = {"rain": "30min", "snow": "1h"}
+A7_BANDS = {"V-high": ("Upper V-band", "#C0392B", (63_000, 71_000)), "5 GHz": ("Sub-6 GHz", "#2E6FB0", (0, 6_000))}
+A7_PAPER = {("Rain", "during", "V-high"): (1.05, 4.56), ("Rain", "during", "5 GHz"): (0.08, 0.88),
+            ("Rain", "after", "V-high"): (-0.09, 0.66), ("Rain", "after", "5 GHz"): (0.03, 0.09),
+            ("Snow", "during", "V-high"): (0.30, 3.31), ("Snow", "during", "5 GHz"): (0.09, 1.30),
+            ("Snow", "after", "V-high"): (0.02, 1.44), ("Snow", "after", "5 GHz"): (0.04, 1.01)}   # slope, mean
 
 
-def _a7_points():
-    if "a7" in _cache:
-        return _cache["a7"]
-    ev, _ = accretion_events()
-    a, b = PERIOD
-    r30 = asos_rate(a, b).resample("30min").mean()
+def _a7_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_paper_links=True):
+    """Per sublink and storm part: during and after attenuation (the paper's Fig 15 table)."""
+    key = "a7" if parts is None and use_paper_links else None
+    if key and key in _cache:
+        return _cache[key]
+    parts = parts if parts is not None else pd.read_csv(DATA / "paper_fig15_parts.csv",
+                                                         parse_dates=["event_start", "event_end", "post_start", "post_end"])
+    steps = steps if steps is not None else pd.read_csv(DATA / "paper_fig15_steps.csv", parse_dates=["step_utc"])
+    excl = pd.read_csv(DATA / "paper_fig15_qc_excluded.csv", dtype=str).dropna()
+    excl = set(excl.cml_id + "/" + excl.sublink_id)
     meta = sublink_meta(with_additional=False)
-    meta["band"] = None
-    for k, (lo, hi, _) in A7_BANDS.items():
-        meta.loc[(meta.frequency >= lo) & (meta.frequency < hi), "band"] = k
-    meta = meta.dropna(subset=["band"])
+    meta["grp"] = None
+    for g, (_, _, (lo, hi)) in A7_BANDS.items():
+        meta.loc[(meta.frequency >= lo) & (meta.frequency < hi), "grp"] = g
+    meta = meta.dropna(subset=["grp"])
+    meta["key"] = meta.cml_id.astype(str) + "/" + meta.sublink_id
+    meta = meta[~meta.key.isin(excl)]
+    pts = None
+    if use_paper_links:                        # the paper's link x storm-part points (its link-event checks), 2.0.0 ids
+        pl = pd.read_csv(DATA / "paper_fig15_points.csv", dtype={"cml_id": str, "sublink_id": str}).dropna(subset=["cml_id"])
+        pts = set(zip(pl.event, pl.cls, pl.cml_id + "/" + pl.sublink_id))
+        meta = meta[meta.key.isin({p_[2] for p_ in pts})]
+    ph = city_phase()
+    wetp = ph.isin(["rain", "snow", "mixed"]).rolling(6, min_periods=1).max().astype(bool)
     ds = om.open_links()
     ci = {str(c): k for k, c in enumerate(ds.cml_id.values)}
     si = {str(x): k for k, x in enumerate(ds.sublink_id.values)}
-    idx = [(ci[str(m_.cml_id)], si[m_.sublink_id]) for m_ in meta.itertuples()]
+    idx = [(ci[str(r.cml_id)], si[r.sublink_id]) for r in meta.itertuples()]
     rows = []
-    for e in ev.itertuples():                                  # one read of all links per event, then array maths
-        w0, w1 = e.start - pd.Timedelta("24h"), e.end + pd.Timedelta("2h")
+    for (eid, s0, e1), grp in parts.groupby(["event", "event_start", "event_end"]):
+        w0, w1 = s0 - pd.Timedelta("6h"), max(e1, grp.post_end.max() if grp.post_end.notna().any() else e1) + STEP
         x = ds[["rsl", "rsl_avg"]].sel(time=slice(w0, w1)).load()
-        lv = x.rsl.fillna(x.rsl_avg).resample(time="10min").median()
+        lv = x.rsl_avg.fillna(x.rsl).resample(time="10min").mean()
         t = pd.DatetimeIndex(lv.time.values)
-        v = lv.values                                          # (cml, sublink, time)
-        pre = v[:, :, t < e.start]
+        v = lv.values
+        pre = (t >= w0) & (t < s0) & ~wetp.reindex(t).fillna(True).values
         with np.errstate(all="ignore"):
-            ok = (np.isfinite(pre).mean(axis=2) >= 0.3) & (np.nanstd(pre, axis=2) <= 1.0)
-            A = np.nanmedian(pre, axis=2)[:, :, None] - v
-            wet = r30.loc[e.start:e.end - pd.Timedelta("1min")]
-            wet = wet[wet >= 1.0].index
-            win = np.zeros(len(t), bool)
-            for w in wet:
-                win |= (t >= w) & (t < w + pd.Timedelta("30min"))
-            dur = np.nanmean(A[:, :, win], axis=2) if win.any() else np.full(A.shape[:2], np.nan)
-            pw = (t >= e.end) & (t < e.end + pd.Timedelta(A7_POST[e.kind]))
-            aft = np.nanmean(A[:, :, pw], axis=2) if pw.any() else np.full(A.shape[:2], np.nan)
-        rate = float(r30.loc[wet].mean()) if len(wet) else np.nan
-        for m_, (c, k) in zip(meta.itertuples(), idx):
-            if ok[c, k]:
-                rows.append(dict(cml_id=m_.cml_id, sublink_id=m_.sublink_id, band=m_.band, kind=e.kind,
-                                 length_km=m_.length / 1e3, during=dur[c, k], after=aft[c, k], rate=rate))
+            npre = np.isfinite(v[:, :, pre]).sum(axis=2)
+            base = np.where(npre >= 3, np.nanmedian(v[:, :, pre], axis=2), np.nan)
+            A = base[:, :, None] - v
+        for part in grp.itertuples():
+            st = pd.DatetimeIndex(steps[(steps.event == eid) & (steps.cls == part.cls)].step_utc)
+            sel = t.isin(st)
+            if sel.sum() < min_steps:
+                continue
+            with np.errstate(all="ignore"):
+                dur = np.nanmean(A[:, :, sel], axis=2)
+                cov = np.isfinite(A[:, :, sel]).mean(axis=2)
+                pw = (t >= part.post_start) & (t <= part.post_end) if part.last_class and pd.notna(part.post_start) \
+                    else np.zeros(len(t), bool)
+                aft = np.nanmean(A[:, :, pw], axis=2) if pw.any() else np.full(A.shape[:2], np.nan)
+            for r, (c, k) in zip(meta.itertuples(), idx):
+                if pts is not None and (eid, part.cls, r.key) not in pts:
+                    continue
+                if (pts is not None or cov[c, k] >= min_cover) and np.isfinite(base[c, k]):
+                    rows.append(dict(event=eid, cls=part.cls, key=r.key, grp=r.grp, L=r.length / 1e3,
+                                     during=dur[c, k], after=aft[c, k]))
     P = pd.DataFrame(rows)
-    _cache["a7"] = P
+    if key:
+        _cache[key] = P
     return P
 
 
-def fig15():
-    """Saves figures/fig15_post_len.{png,pdf}: a 2 x 2 grid (rows rain / snow, columns during / after)."""
-    P = _a7_points()
-    S = P.groupby(["cml_id", "sublink_id", "band", "kind"]).agg(
-        length_km=("length_km", "first"), during=("during", "mean"), after=("after", "mean"), n=("during", "size")
-    ).reset_index()
-    fig, axs = plt.subplots(2, 2, figsize=(9, 6.2), sharex=True)
-    slopes = {}
-    for i, kind in enumerate(("rain", "snow")):
-        for j, col in enumerate(("during", "after")):
+def fig15(name="fig15_post_len", parts=None, steps=None, bands=("V-high", "5 GHz"), use_paper_links=True):
+    """Fig 15 as a 2 x 2 grid (rows rain / snow, columns during / after). Defaults: the paper's storm parts and steps;
+    parts / steps: tables in the layout of data/paper_fig15_*.csv to use other storms. Saves figures/<name>.{png,pdf}."""
+    P = _a7_points(parts, steps, use_paper_links=use_paper_links)
+    fig, axs = plt.subplots(2, 2, figsize=(9, 6.2), sharex=True, sharey="col")
+    res = {}
+    for i, (lab, cs) in enumerate((("Rain", ["rain"]), ("Snow", ["wet snow", "dry snow"]))):
+        for j, (h, q) in enumerate((("during", "during"), ("after", "after"))):
             ax = axs[i, j]
-            for band, (_, _, c) in A7_BANDS.items():
-                q = S[(S.kind == kind) & (S.band == band)].dropna(subset=[col])
-                if len(q) < 3:
+            for g in bands[::-1]:
+                nm, col, _ = A7_BANDS[g]
+                d = P[P.grp.eq(g) & P.cls.isin(cs)].groupby("key").agg(L=("L", "first"), v=(q, "mean")).dropna()
+                if len(d) < 3:
                     continue
-                ax.scatter(q.length_km, q[col], s=10, color=c, alpha=.55, lw=0)
-                k_, b_ = np.polyfit(q.length_km, q[col], 1)
-                xx = np.array([q.length_km.min(), q.length_km.max()])
-                ax.plot(xx, k_ * xx + b_, color=c, lw=2, label=f"{band}: {k_:+.2f} dB/km, n={len(q)}")
-                slopes[(kind, col, band)] = (k_, float(q[col].median()), len(q))
+                big = g == "V-high"
+                ax.scatter(d.L, d.v, s=14 if big else 4, c=col, alpha=0.9 if big else 0.35, lw=0, zorder=3 if big else 1)
+                sl, ic = np.polyfit(d.L, d.v, 1)
+                xx = np.linspace(0, d.L.max() * 1.02, 20)
+                ax.plot(xx, ic + sl * xx, color=col, lw=1.6, label=f"{nm}: {sl:+.2f} dB/km, n={len(d)}", zorder=4)
+                res[(lab, h, g)] = (sl, float(d.v.mean()), len(d))
             ax.axhline(0, color="0.6", lw=0.6)
-            ax.set_title(f"{kind}, {col}" + (f" (first {A7_POST[kind]})" if col == "after" else " (>= 1 mm/h)"),
-                         loc="left", fontsize=9.5)
-            ax.legend(fontsize=7.5); ax.grid(alpha=.4)
+            ax.set_title(f"{lab}, {'during the event' if h == 'during' else 'after the event'}", loc="left", fontsize=9.5)
+            ax.legend(fontsize=7.5); ax.grid(alpha=.3)
             if j == 0:
                 ax.set_ylabel("Attenuation (dB)")
             if i == 1:
                 ax.set_xlabel("Path length (km)")
     fig.suptitle("A7 (Fig 15): attenuation vs. path length; each point a sublink's storm average", x=0.01, ha="left",
                  fontsize=10)
-    paper = {("rain", "during", "upper V-band"): 1.05, ("snow", "during", "upper V-band"): 0.30}
-    for (kind, col, band), (k_, med, n) in slopes.items():
-        p = paper.get((kind, col, band))
-        check("A7", f"{band}, {kind}, {col}: slope" + (f" (paper {p:+.2f})" if p is not None else ""),
-              round(k_, 2), unit="dB/km")
-        check("A7", f"{band}, {kind}, {col}: median attenuation (n={n})", round(med, 2), unit="dB")
-    r = lambda kind: float(P[P.kind == kind].drop_duplicates(["kind", "rate"]).rate.mean())
-    check("A7", "mean ASOS rate in the >= 1 mm/h intervals, rain (paper 4.8)", round(r("rain"), 1), unit="mm/h")
-    check("A7", "mean ASOS rate in the >= 1 mm/h intervals, snow (paper 2.0)", round(r("snow"), 1), unit="mm/h")
-    v = lambda k: slopes.get(k, (np.nan,))[0]
-    check("A7", "upper V-band slope during: rain > snow",
-          "yes" if v(("rain", "during", "upper V-band")) > v(("snow", "during", "upper V-band")) else "no", "yes")
-    post_flat = all(abs(v((k, "after", b))) < abs(v(("rain", "during", "upper V-band")))
-                    for k in ("rain", "snow") for b in A7_BANDS if (k, "after", b) in slopes)
-    check("A7", "after the event: slopes flatter than upper V-band in rain", "yes" if post_flat else "no", "yes")
-    _save(fig, "fig15_post_len")
-    return S
+    _save(fig, name)
+    if parts is None and steps is None and use_paper_links:
+        for k, (sl, mean, n) in res.items():
+            p_sl, p_mean = A7_PAPER[k]
+            nm = f"{k[2]}, {k[0].lower()}, {k[1]}"
+            check("A7", f"{nm}: slope", round(sl, 2), p_sl, 0.15, "dB/km")
+            check("A7", f"{nm}: mean (n={n})", round(mean, 2), p_mean, 0.3, "dB")
+    return pd.DataFrame({f"{k[0]} {k[1]} {k[2]}": dict(slope=round(v[0], 2), mean=round(v[1], 2), n=v[2])
+                         for k, v in res.items()}).T
 
 
 # ---- D: the data (start of the notebook) ----------------------------------------------------------------------------
@@ -1255,11 +1446,12 @@ def network_overview():
 
 def weather_overview():
     """D2: the three winters at JFK (GHCN daily snowfall, snow depth, max / min temperature), with the ASOS events of
-    A5 marked by type and the record's ten radar days. Saves figures/d2_weather_overview.{png,pdf}."""
+    Fig 14 (the paper's METAR events) marked by type and the record's ten radar days. Saves figures/d2_weather_overview.{png,pdf}."""
     g = ghcn()
     j = g[g.ghcn_id == "USW00094789"].copy()               # JFK, NWS first-order station
     j["date"] = pd.to_datetime(j.date)
-    ev, _ = accretion_events()
+    ev = paper_events().copy()
+    ev["kind"] = ev.kind.replace({"cold snow": "snow", "warm snow": "snow"})
     from openmesh_tools import io as oio
     rd = oio.radar_events()
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(13, 5.2), sharex=True, gridspec_kw=dict(height_ratios=[1.3, 1]))
@@ -1271,7 +1463,7 @@ def weather_overview():
     for d_, k in zip(rd.day, rd.kind):
         a1.axvline(d_, color="#7d3c98" if k == "snow" else "#b9770e", lw=0.8, ls="--")
     a1.set_ylabel("cm"); a1.legend(loc="upper left", fontsize=8)
-    a1.set_title("D2: JFK (GHCN-Daily): snowfall, snow depth and temperature; ticks on top: ASOS events (blue snow, gray "
+    a1.set_title("D2: JFK (GHCN-Daily): snowfall, snow depth and temperature; ticks on top: the paper's METAR events (blue snow, gray "
                  "rain); dashed: the record's radar days (purple snow, brown rain)", loc="left", fontsize=9)
     a2.fill_between(j.date, j.tmin_c, j.tmax_c, color="#f5b7b1", lw=0)
     a2.axhline(0, color="0.4", lw=0.8); a2.set_ylabel("T min-max (°C)")
@@ -1284,9 +1476,9 @@ def weather_overview():
                                 snow_days=("snowfall_mm", lambda s: int((s >= 10).sum())),
                                 max_depth_cm=("snow_depth_mm", lambda s: s.max() / 10))
     tab.index = [f"{y}-{str(y + 1)[2:]}" for y in tab.index]
-    tab["ASOS snow events (A5)"] = [int(((ev.kind == "snow") & (ev.start.dt.year + (ev.start.dt.month >= 11) - 1
+    tab["snow events (METAR)"] = [int(((ev.kind == "snow") & (ev.start.dt.year + (ev.start.dt.month >= 11) - 1
                                                                  == int(s[:4]))).sum()) for s in tab.index]
-    tab["ASOS rain events (A5)"] = [int(((ev.kind == "rain") & (ev.start.dt.year + (ev.start.dt.month >= 11) - 1
+    tab["rain events (METAR)"] = [int(((ev.kind == "rain") & (ev.start.dt.year + (ev.start.dt.month >= 11) - 1
                                                                  == int(s[:4]))).sum()) for s in tab.index]
     return tab.round(1)
 

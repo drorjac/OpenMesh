@@ -2,8 +2,9 @@
 
     fetch("openmesh")   # -> <cache>/openmesh-2.0.0   OpenMesh v2.0.0 (NYC Mesh links + weather), 606 MB
     fetch("cosmos")     # -> <cache>/COSMOS_Dataset   COSMOS testbed experiments under snow, 28 MB
+    fetch("openmesh_v1")  # -> <cache>/openmesh-v1    OpenMesh v1 (ESSD record), 14 MB zip: 4 traces of Fig 11
 
-Cache folder: $SENSYS27_CACHE, else ./cache/ (git-ignored). Have the zip already? Set OPENMESH_ZIP / COSMOS_ZIP to it
+Cache folder: $SENSYS27_CACHE, else ./cache/ (git-ignored). Have the zip already? Set OPENMESH_ZIP / COSMOS_ZIP / OPENMESH_V1_ZIP to it
 (md5-checked, unpacked, not downloaded). Unpacked already? Set OPENMESH_DATA / COSMOS_DATA to the folder (used as is).
 A record not yet published (draft) is read with ZENODO_TOKEN.
 
@@ -40,6 +41,10 @@ RECORDS = {
         title="COSMOS testbed links under snowfall and snow accretion", doi="10.5281/zenodo.24318736",
         file="COSMOS_Snow_Data.zip", md5="bb7377ce3497343d35d3d32ee434351d", size=27_909_420,
         folder="COSMOS_Dataset", probe="Datasets/sub6_control.csv", env_zip="COSMOS_ZIP", env_dir="COSMOS_DATA"),
+    "openmesh_v1": dict(
+        title="OpenMesh v1 (ESSD record)", doi="10.5281/zenodo.15287692", file="OpenMesh.zip",
+        md5="ce73e7867ed2fa84e2754ac05c9fc50e", size=13_740_767, folder="openmesh-v1",
+        probe="dataset/links/ds_openmesh.nc", env_zip="OPENMESH_V1_ZIP", env_dir="OPENMESH_V1_DATA", own_folder=True),
 }
 
 
@@ -161,7 +166,7 @@ def fetch(key):
         for m in names:                                   # no absolute paths or '..' in the archive
             if m.startswith("/") or ".." in Path(m).parts:
                 raise RuntimeError(f"unsafe path in {r['file']}: {m}")
-        zf.extractall(cache, members=names)
+        zf.extractall(d if r.get("own_folder") else cache, members=names)   # zips without a top folder of their own
     (d / ".md5_ok").write_text(r["md5"] + "\n")
     return d
 
