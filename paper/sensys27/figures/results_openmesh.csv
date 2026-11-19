@@ -18,6 +18,8 @@ A3,jan: min relative RSS K 35/2,-3.0,,,dB,info
 A3,jan: min relative RSS K 36/2,-4.0,,,dB,info
 A3,jan: min relative RSS sub6 173/2,-6.0,,,dB,info
 A3,jan: min relative RSS sub6 354/2,-4.0,,,dB,info
+A3,jan: upper V-band min during dry snow (paper: minimal),-1.2,>= -3,,dB,pass
+A3,jan: upper V-band min during mixed spans,-13.0,,,dB,info
 A3,"jan: ASOS peak (5 stations, 10-min)",2.13,,,mm/h,info
 A3,jan: ASOS mean T range,-6.1 to -0.6,,,°C,info
 A3,feb: min relative RSS V-high 173/4,-21.1,,,dB,info
@@ -27,6 +29,8 @@ A3,feb: min relative RSS K 35/2,-2.0,,,dB,info
 A3,feb: min relative RSS K 36/2,-7.0,,,dB,info
 A3,feb: min relative RSS sub6 173/2,-6.0,,,dB,info
 A3,feb: min relative RSS sub6 354/2,-4.5,,,dB,info
+A3,feb: upper V-band min during wet snow (paper: 10 to over 20),-22.0,<= -10,,dB,pass
+A3,feb: upper V-band min during mixed spans,-2.3,,,dB,info
 A3,"feb: ASOS peak (5 stations, 10-min)",3.96,,,mm/h,info
 A3,feb: ASOS mean T range,0.3 to 5.1,,,°C,info
 A4,rain: ~66 GHz min relative RSS,-19.5,-19.5,0.25,dB,pass

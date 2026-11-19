@@ -61,7 +61,7 @@ Every number is printed next to the paper's value and tolerance and written to `
 |---|---|---|---|
 | A1 | Abstract, Sec 3, Table 2 | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
 | A2 | Fig 10e: five upper V-band links, 22-24 Feb 2026 | the five links fade together during the snowfall, >= 3 of them by 10 dB or more (paper: roughly 10-20 dB) | `fig10e_storm_vband` |
-| A3 | Fig 11: four bands, dry (15-17 Jan 2024) vs. wet / mixed (12-14 Feb 2024) snow | compared by eye with the paper figure; per-trace minima printed | `fig11_multiband` |
+| A3 | Fig 11: four bands, dry (15-17 Jan 2024) vs. wet / mixed (12-14 Feb 2024) snow | upper V-band fade during dry snow (Jan, before the first METAR mixed report) within 3 dB; during wet snow (Feb) 10 dB or more; per-trace minima printed | `fig11_multiband` |
 | A4 | Fig 12: dual-band path, 5.6 vs. ~66 GHz | rain: ~66 GHz minimum -19.5 dB at 23:15 ET on 5 Mar 2026, 5.6 GHz -4.37 dB; snow: -16.5 dB at 07:45 ET on 14 Dec 2025, 5.6 GHz -4.05 dB (±0.25 dB); ASOS peaks 10.16 and 1.78 mm/h (±0.5) | `fig12_dualband` |
 | A4+ | not in the paper: all 89 events both radios cover | informational | `dualband_events.csv`, `dualband_gallery` |
 | A5 | Fig 14b, 14c: post-event attenuation | (b) at +6 h after the end: dry snow > wet snow > rain; (c) share of attenuated link-events higher after snow than after rain at 0, 3, 6 and 12 h. Values next to the paper's (~40 / 13 % at the end, ~10 / 4 % at +12 h) are printed | `fig14bc_post_event` |
@@ -79,10 +79,16 @@ images, and the scatter plots.
   ASOS precipitation rate (liquid equivalent) and the METAR type from the OpenMesh record instead; the storm phases
   use the two instants that reproduce the paper's sample counts.
 - **A2, Fig 10e.** Two of the five links (64.8 GHz 2.9 km, 68.0 GHz 1.4 km) are not in OpenMesh v2.0.0 and come from
-  `data/additional/`. The camera frames (a)-(d) are not included; their times are marked.
+  `data/additional/`. The camera frames (a)-(d) are not included; their times are marked. At marker (c) the data
+  show two links still attenuated (2-3 dB) and the third (69.1 GHz, 3.3 km) back within 1 dB, while the paper's text
+  says "the top three". *Open: paper wording.*
 - **A3, Fig 11.** Precipitation, temperature and snow depth from ASOS / GHCN only (no Mesonet, no PWS); the lower
   V-band shows one trace (the paper's second trace is an OpenMesh v1 link with no data in v2.0.0 for these dates);
   the precipitation-type shading is derived hourly from METAR. The notebook lists every difference under the figure.
+  The paper's hand-set shading starts the Jan mixed phase at 10:00 ET, but METAR reports freezing rain and ice pellets
+  from 08:10 ET (13:10 UTC). The V-band fades (9.6 and 13 dB) start after 08:40 ET, in the mixed phase. Before it,
+  during the dry snow, they stay within 1.2 dB. So the paper's "minimal attenuation in cold dry snow" holds, but its
+  shading edge is about 2 h late.
 - **A4, Fig 12.** Precipitation is ASOS only. The link curves and their minima are the paper's (all checks pass).
 - **A5, Fig 14.** The paper times the event ends with NYS Mesonet gauges and labels events with its classifier
   pipeline; here events, types and ends come from ASOS and METAR only, with the rules written out in

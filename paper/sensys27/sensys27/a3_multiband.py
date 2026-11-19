@@ -174,6 +174,30 @@ def draw(ev, fig, x0f, w, left=True):
     # numbers: minimum relative RSS per trace, ASOS peak, temperature range (no paper values: informational)
     for (b, i), r in traces.items():
         check("A3", f"{ev}: min relative RSS {b} {LINKS[(b, i)][0]}/{LINKS[(b, i)][1][-1]}", round(float(r.min()), 1), unit="dB")
+    # the paper (abstract, Sec 5.2): V-band fades of 10 to over 20 dB in wet / mixed snow, minimal in cold dry snow.
+    # Checked per precipitation type with the METAR-derived spans (d["spans"], ET). The paper's hand-set spans start
+    # the Jan mixed phase at 10:00 ET; METAR reports freezing rain and ice pellets from 13:10 UTC = 08:10 ET.
+    # Dry snow = the snow before the first mixed span (the snow after it falls on antennas still wet).
+    vh = [r for (b, i), r in traces.items() if b == "V-high"]
+    sp_all = [(a, b, k) for a, b, k in d["spans"] if b > t0 and a < t1]
+    for kind in ("snow", "mixed"):
+        sp = [(a, b) for a, b, k in sp_all if k == kind]
+        if ev == "jan" and kind == "snow":      # clip at the first METAR report of mixed precipitation (exact time)
+            m_ = load.metar(load.et_to_utc(t0), load.et_to_utc(t1))
+            mx = m_[m_.present_weather.map(metar_type) == "mixed"].time
+            mix0 = load.to_et(pd.Series(0, index=[mx.min()])).index[0] if len(mx) else t1
+            sp = [(a, min(b, mix0)) for a, b in sp if a < mix0]
+        vals = [float(r.loc[a:b].min()) for r in vh for a, b in sp if r.loc[a:b].notna().any()]
+        if not vals:
+            continue
+        m = min(vals)
+        if ev == "jan" and kind == "snow":
+            check("A3", "jan: upper V-band min during dry snow (paper: minimal)", round(m, 1), (">=", -3.0), unit="dB")
+        elif ev == "feb" and kind == "snow":
+            check("A3", "feb: upper V-band min during wet snow (paper: 10 to over 20)", round(m, 1), ("<=", -10.0),
+                  unit="dB")
+        else:
+            check("A3", f"{ev}: upper V-band min during {kind} spans", round(m, 1), unit="dB")
     check("A3", f"{ev}: ASOS peak (5 stations, 10-min)", round(float(d["P"].loc[t0:t1].max()), 2), unit="mm/h")
     check("A3", f"{ev}: ASOS mean T range", f"{d['T'].loc[t0:t1].min():.1f} to {d['T'].loc[t0:t1].max():.1f}", unit="°C")
     return d
