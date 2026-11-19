@@ -15,3 +15,5 @@ ipykernel==7.4.0
 # used by the OpenMesh record's own tools (rain along the links, rolling medians), notebook 02 section X
 poligrain==0.3.1
 bottleneck==1.6.0
+# OpenSense methods (wet / dry, baseline, wet antenna, k-R), notebook 03
+pycomlink==0.6.0

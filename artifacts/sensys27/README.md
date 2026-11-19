@@ -19,7 +19,7 @@ Badges sought: Artifacts Available, Artifacts Functional.
 ```bash
 cd artifacts/sensys27
 pip install -r requirements.txt          # Python 3.11
-./run_all.sh                             # both notebooks, headless; or open them in Jupyter and run all cells
+./run_all.sh                             # all three notebooks, headless; or open them in Jupyter and run all cells
 ```
 
 With Docker:
@@ -43,7 +43,7 @@ file by file.
 
 | | |
 |---|---|
-| Run time | `01_experiments` 10 s; `02_openmesh_analysis` about 3 min. The first run adds the download (about 650 MB) and about 20 s for the md5 checks and unpacking. |
+| Run time | `01_experiments` 10 s; `02_openmesh_analysis` about 3 min; `03_methods` about 2.5 min. The first run adds the download (about 650 MB) and about 20 s for the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB |
 | Memory | under 3 GB |
 | Network | only for the downloads; the map's basemap tiles are fetched only if `contextily` is installed (optional) |
@@ -65,6 +65,17 @@ Every number is printed next to the paper's value and tolerance, and written to 
 | E2 | Fig 7b (substitute, see below) | RSS with ASOS rate and METAR type | `fig07b_sub6_storm_asos` |
 | E3 | Fig 8a, 8c: 28 GHz PAAM, snow / water in a bin | light snow 0.125 dB, light water 5.5 dB (±0.01); heavy snow and heavy water >= 10 dB | `fig08_paam_28ghz` |
 | E4 | Fig 9b: 60 GHz Terragraph, snow accretion | loss from measurement 0 to 17: 4.87 dB (Node 1 Tx), 7.35 dB (Node 2 Tx) (±0.01) | `fig09b_terragraph_60ghz` |
+
+### `03_methods.ipynb`: working with OpenMesh, step by step, code in `methods.py`
+
+A tutorial on the same data, with no pass / fail checks. It shows the steps behind the paper's figures and common
+alternatives: picking links (band, length, area, coverage, one per path); the time series in both sampling eras;
+wet / dry classification (gauges, METAR, rolling standard deviation, nearby links with pycomlink); four baselines
+and what each does to the post-event (antenna) loss; rain from attenuation with wet-antenna correction and the k-R
+power law (pycomlink), against gauges and radar on a rain day and a wet-snow day; and precipitation detection over
+a winter, by precipitation type. It uses the OpenSense packages
+[pycomlink](https://github.com/pycomlink/pycomlink) and [poligrain](https://github.com/OpenSenseAction/poligrain).
+Run time about 2.5 min.
 
 ### `02_openmesh_analysis.ipynb`: NYC Mesh links (Sec. 3 and 5), code in `openmesh.py`
 
@@ -181,9 +192,11 @@ A1 counts the record as published, without these series (58 upper V-band sublink
 README.md                    this file
 01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
 02_openmesh_analysis.ipynb   Sec 3, 5: the data (D1-D3), the paper (A1-A7, each with "your choice" cells), more (A5+, X2-X3)
+03_methods.ipynb             tutorial: picking links, time series, wet / dry, baselines, rain retrieval, detection
 common.py                    paths, Zenodo download by DOI (md5 checked), results table
 experiments.py               E1-E4
 openmesh.py                  the OpenMesh v2.0.0 / v1 readers, PWS, D1-D3, A1-A7 (the paper's methods), X2-X3
+methods.py                   helpers of 03_methods (picking, wet / dry, baselines, rain; pycomlink wrappers)
 data/                        the series missing from OpenMesh v2.0.0, the Fig 11 PWS, the paper's Fig 15 selection
 figures/                     outputs; our run is committed for comparison (figures/executed/ is git-ignored)
 requirements.txt, Dockerfile, run_all.sh
