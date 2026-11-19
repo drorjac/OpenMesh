@@ -29,9 +29,9 @@ docker build -t sensys27-artifact .
 docker run --rm -v "$PWD/figures:/artifact/figures" -v sensys27-cache:/cache sensys27-artifact
 ```
 
-Figures (PNG and PDF) and the results tables go to `figures/`, and the executed notebooks to `figures/executed/`.
-The `figures/` folder in the repository holds the outputs of our own run, so a new run can be compared with them
-file by file.
+Figures (PNG and PDF) and the results tables go to `figures/`, and the executed notebooks to `figures/executed/`. The
+folder is created by the run and is not part of the repository. To check a run, compare `figures/results_*.csv` with
+the expected values and tolerances in the tables below.
 
 **Data options.** The cache folder is `cache/` (git-ignored), or `$SENSYS27_CACHE` if set.
 - Already have a zip? Set `OPENMESH_ZIP`, `OPENMESH_V1_ZIP` or `COSMOS_ZIP` to its path. It is md5-checked and
@@ -44,7 +44,7 @@ file by file.
 | | |
 |---|---|
 | Run time | `01_experiments` 10 s; `02_openmesh_analysis` about 3 min; `03_methods` about 2.5 min. The first run adds the download (about 650 MB) and about 20 s for the md5 checks and unpacking. |
-| Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB |
+| Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
 | Memory | under 3 GB |
 | Network | only for the downloads; the map's basemap tiles are fetched only if `contextily` is installed (optional) |
 
@@ -207,7 +207,7 @@ experiments.py               E1-E4
 openmesh.py                  the OpenMesh v2.0.0 / v1 readers, PWS, D1-D3, A1-A7 (the paper's methods), X2-X3
 methods.py                   helpers of 03_methods (picking, wet / dry, baselines, rain; pycomlink wrappers)
 data/                        the series missing from OpenMesh v2.0.0, the Fig 11 PWS, the paper's Fig 15 selection
-figures/                     outputs; our run is committed for comparison (figures/executed/ is git-ignored)
+figures/                     outputs of a run (created by run_all.sh, git-ignored)
 requirements.txt, Dockerfile, run_all.sh
 cache/                       downloaded records (git-ignored)
 ```
