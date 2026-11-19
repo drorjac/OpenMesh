@@ -11,7 +11,7 @@
       "orcid": "0000-0003-0493-2828"
     }
   ],
-  "description": "Code to download, read, fetch reference data for, and analyse the OpenMesh wireless signal dataset (commercial microwave links of the NYC Mesh community network, New York City): readers for the v1 (ESSD) and v2 (OpenMesh 2.0.0) records, fetchers for MRMS and KOKX radar, ASOS, GHCN-Daily and Weather Underground PWS data, converters to OpenSense netCDF, and tutorial notebooks.",
+  "description": "Code to download, read, fetch reference data for, and analyse the OpenMesh wireless signal dataset (commercial microwave links of the NYC Mesh community network, New York City): readers for the v1 (ESSD) and v2 (OpenMesh 2.0.0) records, fetchers for MRMS and KOKX radar, ASOS, GHCN-Daily and Weather Underground PWS data, converters to OpenSense netCDF, and tutorial notebooks. Also the artifact of the SenSys '27 paper \"Opportunistic Urban Snowfall Sensing from Wireless Mesh Network Measurements\" (paper/sensys27/): two notebooks that download the OpenMesh 2.0.0 and COSMOS testbed records by DOI and rebuild the paper's controlled-experiment and link-analysis figures.",
   "related_identifiers": [
     {
       "identifier": "10.5281/zenodo.23283445",
@@ -24,6 +24,18 @@
       "relation": "isDocumentedBy",
       "resource_type": "publication-article",
       "scheme": "doi"
+    },
+    {
+      "identifier": "10.1145/3862575.3862830",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-conferencepaper",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.24318736",
+      "relation": "isSupplementTo",
+      "resource_type": "dataset",
+      "scheme": "doi"
     }
   ],
   "keywords": [
@@ -32,6 +44,16 @@
     "rainfall",
     "NYC Mesh",
     "radar",
-    "OpenSense"
+    "OpenSense",
+    "snow",
+    "wet antenna",
+    "SenSys"
+  ],
+  "contributors": [
+    {
+      "name": "Hermstein, Kevin",
+      "affiliation": "Columbia University",
+      "type": "Researcher"
+    }
   ]
 }

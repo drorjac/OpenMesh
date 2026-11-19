@@ -19,6 +19,8 @@ The code reads v2 by default; see [Datasets](#datasets) to switch.
 - Example notebooks that read and plot the data
 - An analysis notebook that fetches, preprocesses and analyses the data
 - Converters from raw data to OpenSense-style netCDF (`src/netCDF_converters/`)
+- The artifact of the SenSys '27 snow paper (`paper/sensys27/`): two notebooks that rebuild its figures from the
+  OpenMesh 2.0.0 and COSMOS testbed records ([paper/sensys27/README.md](paper/sensys27/README.md))
 
 ## Repository Structure
 
@@ -31,6 +33,7 @@ OpenMesh/
 │   ├── fetch_data/         # Data download utilities and tutorials
 │   │   └── OpenMesh/       # OpenMesh-specific download notebook
 │   └── README.md
+├── paper/sensys27/         # SenSys '27 artifact: notebooks rebuilding the paper's figures
 ├── dataset/                # Local data storage (populated after download)
 ├── requirements.txt
 ├── DETAILS.md              # Extended setup, CLI, and notebook docs
