@@ -91,9 +91,9 @@ images, and the scatter plots.
 
 ## Data missing from OpenMesh v2.0.0 (provided in `data/additional/`)
 
-The record was built from the network-management export of four level fields (`rsl`, `rsl_remote`, `rsl_max`,
-`rsl_remote_max`). airFiber 60 LR radios report their 60 GHz level in a separate field that this export does not
-carry, so their 60 GHz slots are empty or the path is absent. The figures need three such series, taken from the same
+All three are airFiber 60 LR radios. These radios report their 60 GHz level in separate fields that the export
+behind the record does not hold, so none of the 19 such paths in the network reached 2.0.0. The details are in
+[`data/additional/README.md`](data/additional/README.md). The figures need three of these series, taken from the same
 network's 60 GHz level field:
 
 | File | Content | Used by |
