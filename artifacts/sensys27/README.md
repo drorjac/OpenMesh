@@ -58,13 +58,13 @@ Every number is printed next to the paper's value and tolerance, and written to 
 
 ### `01_experiments.ipynb`: controlled experiments (Sec. 4), code in `experiments.py`
 
-| Item | Paper | Expected (paper value, tolerance) | Output |
+| Item | Topic (paper) | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
-| E1 | Fig 5b: sub-6 GHz, snow on the radome (Sandbox-1) | mean attenuation 1.6 dB (±0.05), max 2.5 dB (exact), lower RSS at all 6 distances | `fig05b_sub6_sandbox` |
-| E2 | Fig 7a: 5.87 GHz, storm of 22-23 Feb 2026 (COSMOS NYC) | samples 480 / 3473 / 179 / 1921 (exact); normal-day mean -62.2 dBm (±0.05); post-storm mean 2.6 dB below the normal day (±0.05); pre-storm 1-99 % range 2.7 dB (±0.1); KS p < 1e-4 | `fig07a_sub6_cdf` |
-| E2 | Fig 7b (substitute, see below) | RSS with ASOS rate and METAR type | `fig07b_sub6_storm_asos` |
-| E3 | Fig 8a, 8c: 28 GHz PAAM, snow / water in a bin | light snow 0.125 dB, light water 5.5 dB (±0.01); heavy snow and heavy water >= 10 dB | `fig08_paam_28ghz` |
-| E4 | Fig 9b: 60 GHz Terragraph, snow accretion | loss from measurement 0 to 17: 4.87 dB (Node 1 Tx), 7.35 dB (Node 2 Tx) (±0.01) | `fig09b_terragraph_60ghz` |
+| E1 | Snow on a sub-6 GHz radome (Fig 5b) | mean attenuation 1.6 dB (±0.05), max 2.5 dB (exact), lower RSS at all 6 distances | `sub6_radome_snow` |
+| E2 | A sub-6 GHz link through a snowstorm (Fig 7a) | samples 480 / 3473 / 179 / 1921 (exact); normal-day mean -62.2 dBm (±0.05); post-storm mean 2.6 dB below the normal day (±0.05); pre-storm 1-99 % range 2.7 dB (±0.1); KS p < 1e-4 | `sub6_snowstorm_cdf` |
+| E2 | the same storm, time series (Fig 7b substitute, see below) | RSS with ASOS rate and METAR type | `sub6_snowstorm_timeseries` |
+| E3 | 28 GHz behind snow and water (Fig 8a, c) | light snow 0.125 dB, light water 5.5 dB (±0.01); heavy snow and heavy water >= 10 dB | `ka28_snow_and_water` |
+| E4 | 60 GHz snow accretion (Fig 9b) | loss from measurement 0 to 17: 4.87 dB (Node 1 Tx), 7.35 dB (Node 2 Tx) (±0.01) | `v60_snow_accretion` |
 
 ### `03_methods.ipynb`: working with OpenMesh, step by step, code in `methods.py`
 
@@ -84,26 +84,26 @@ The notebook has three parts:
 2. **The paper's results (A).** For each figure, the paper's figure comes first, rebuilt with the paper's links,
    events and processing (traced to the paper's figure scripts) and checked. *Your choice* cells follow, calling the
    same function with other links or events.
-3. **More with the data (A5+, X).**
+3. **More with the data (A6+, X).**
 
-| Item | Paper | Expected (paper value, tolerance) | Output |
+| Item | Topic (paper) | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
-| D1 | Sec 3, Fig 3 | the paths by band, the ASOS gauges and the PWS stations; link counts and lengths per band (the record's `openmesh_tools.plots`) | `d1_network_map`, `d1_link_features_*` |
-| D2 | Sec 3, Fig 4 | three winters at JFK (GHCN), the paper's METAR events by type, the ten radar days; per-winter table | `d2_weather_overview` |
-| D3 | Sec 3 | the record's sampling over time (1-min to Apr 2025, then the polling interval) | `d3_sampling` |
-| A1 | Abstract, Sec 3, Table 2 | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
-| A2 | Fig 10e: five upper V-band links, 22-24 Feb 2026 | the paper's links, references, window and markers; >= 3 links fade by 10 dB or more (paper: roughly 10-20 dB) | `fig10e_storm_vband` |
-| A3 | Fig 11: four bands, dry (15-17 Jan 2024) vs. wet / mixed (12-14 Feb 2024) snow | the paper's 16 traces (12 from v2.0.0, 4 from OpenMesh v1), spans and markers; upper V-band within 3 dB during the dry snow (before the first METAR mixed report), 10 dB or more in the wet snow | `fig11_multiband` |
-| A4 | Fig 12: dual-band path, 5.6 vs. ~66 GHz | rain: ~66 GHz minimum -19.5 dB at 23:15 ET on 5 Mar 2026, 5.6 GHz -4.37 dB; snow: -16.5 dB at 07:45 ET on 14 Dec 2025, 5.6 GHz -4.05 dB (±0.25 dB); ASOS peaks 10.16 and 1.78 mm/h (±0.5) | `fig12_dualband` |
-| A6 | Fig 14a: V-band links after the cold snow of 25-26 Jan 2026 | the paper's five links; >= 3 recover more than 3 h after the snow ends; exactly one (the bottom link) does not recover in the window; air below 0 °C | `fig14a_cold_snow_links` |
-| A5 | Fig 14b, 14c: post-event attenuation | the paper's method (METAR events, 6-h dry baseline). (b) the paper's link and three events: rain back to <= 1 dB within 1 h; (c) % of link-events attenuated at 0 / 2 / 6 / 12 h for rain, snow and dry weather within ±3 points of the paper (rain 12.6 / 6.5 / 5.3 / 3.8, snow 39.3 / 32.0 / 13.1 / 10.2, dry 1.6 / 2.4 / 2.9 / 2.6); storms 97 (±10) rain, 15 (±3) snow | `fig14bc_post_event` |
-| A7 | Fig 15: attenuation vs. path length | the paper's storm parts, intervals and link x storm points; the 8 slopes within ±0.15 dB/km and the 8 means within ±0.3 dB of the paper (e.g. upper V-band during rain +1.05, during snow +0.30 dB/km) | `fig15_post_len` |
-| A5+ | beyond the paper | recovery time after rain, near-0 °C and cold snow; share attenuated, near-0 °C vs. cold snow | `fig14x_antenna_extra` |
-| X2 | beyond the paper | rain from the links (ITU-R P.838-3) vs. radar and gauges on the record's radar days; link / ASOS day totals (rain days near 1, the wet-snow day well above) | `x2_accumulation` |
+| D1 | Sec 3, Fig 3 | the paths by band, the ASOS gauges and the PWS stations; link counts and lengths per band (the record's `openmesh_tools.plots`) | `network_map`, `link_features_*` |
+| D2 | Sec 3, Fig 4 | three winters at JFK (GHCN), the paper's METAR events by type, the ten radar days; per-winter table | `three_winters_weather` |
+| D3 | Sec 3 | the record's sampling over time (1-min to Apr 2025, then the polling interval) | `sampling_over_time` |
+| A1 | The dataset in numbers (abstract, Sec 3, Table 2) | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
+| A2 | A snowstorm across five V-band links (Fig 10e) | the paper's links, references, window and markers; >= 3 links fade by 10 dB or more (paper: roughly 10-20 dB) | `snowstorm_vband_links` |
+| A3 | Dry vs. wet snow across four bands (Fig 11) | the paper's 16 traces (12 from v2.0.0, 4 from OpenMesh v1), spans and markers; upper V-band within 3 dB during the dry snow (before the first METAR mixed report), 10 dB or more in the wet snow | `dry_vs_wet_snow_four_bands` |
+| A4 | One path, two frequencies: 5.6 vs. 66 GHz (Fig 12) | rain: ~66 GHz minimum -19.5 dB at 23:15 ET on 5 Mar 2026, 5.6 GHz -4.37 dB; snow: -16.5 dB at 07:45 ET on 14 Dec 2025, 5.6 GHz -4.05 dB (±0.25 dB); ASOS peaks 10.16 and 1.78 mm/h (±0.5) | `one_path_two_frequencies` |
+| A5 | Links after a cold snow: slow recovery (Fig 14a) | the paper's five links; >= 3 recover more than 3 h after the snow ends; exactly one (the bottom link) does not recover in the window; air below 0 °C | `cold_snow_slow_recovery` |
+| A6 | Attenuation after the event: snow vs. rain (Fig 14b, c) | the paper's method (METAR events, 6-h dry baseline). (b) the paper's link and three events: rain back to <= 1 dB within 1 h; (c) % of link-events attenuated at 0 / 2 / 6 / 12 h for rain, snow and dry weather within ±3 points of the paper (rain 12.6 / 6.5 / 5.3 / 3.8, snow 39.3 / 32.0 / 13.1 / 10.2, dry 1.6 / 2.4 / 2.9 / 2.6); storms 97 (±10) rain, 15 (±3) snow | `post_event_snow_vs_rain` |
+| A7 | Path or antenna? Attenuation vs. path length (Fig 15) | the paper's storm parts, intervals and link x storm points; the 8 slopes within ±0.15 dB/km and the 8 means within ±0.3 dB of the paper (e.g. upper V-band during rain +1.05, during snow +0.30 dB/km) | `attenuation_vs_path_length` |
+| A6+ | beyond the paper | recovery time after rain, near-0 °C and cold snow; share attenuated, near-0 °C vs. cold snow | `antenna_recovery_extra` |
+| X2 | beyond the paper | rain from the links (ITU-R P.838-3) vs. radar and gauges on the record's radar days; link / ASOS day totals (rain days near 1, the wet-snow day well above) | `link_rain_vs_radar_and_gauges` |
 | X3 | beyond the paper | outages per band in dry, light and heavy rain | table in the notebook |
 
 The *your choice* cells write `*_choice_*` figures: Fig 10e with the deepest-fading paths, Fig 11 for the Dec 2025
-snow, every dual-band event and a gallery (`dualband_events.csv`, `dualband_gallery`), Fig 14a for the next cold snow,
+snow, every dual-band event and a gallery (`one_path_two_frequencies_events.csv`, `one_path_two_frequencies_gallery`), Fig 14a for the next cold snow,
 Fig 14b/c for another link and the upper V-band only, and Fig 15 with every sublink.
 
 Not included, by design: the classifier (Sec. 6: AUC, kappa) and the scatter plots of Fig 13.
@@ -150,9 +150,9 @@ fields differently. Small differences in the numbers come from this.
   08:10 ET. The V-band fades start after 08:40 ET, in the mixed phase, and stay within 1 dB during the dry snow
   before it. So "minimal attenuation in cold dry snow" holds, but the shading edge is about 2 h late.
 - **A4, Fig 12.** No Mesonet or PWS lines. The link curves and their minima are the paper's.
-- **A6, Fig 14a.** T and T_w come from ASOS (the paper's from Mesonet). The traces, fades and recoveries are the
+- **A5, Fig 14a.** T and T_w come from ASOS (the paper's from Mesonet). The traces, fades and recoveries are the
   paper's.
-- **A5, Fig 14b/c.** Panel (b) is the paper's link and events.
+- **A6, Fig 14b/c.** Panel (b) is the paper's link and events.
   - Panel (c) uses 56 K/V sublinks against the paper's 68: some of the paper's links are not in v2.0.0.
   - All twelve shares are within 3 points of the paper.
   - The rain recovery is checked as A <= 1 dB, since the data are in 1-dB steps.
@@ -166,7 +166,7 @@ fields differently. Small differences in the numbers come from this.
 |---|---|---|
 | `cml173_vband_65880.csv` + `_meta.csv` | 65.88 GHz radio of the dual-band path cml 173 (CCNY to Sugar Hill, 1.86 km), received at CCNY; 15-min mean level (dBm), 2023-10-29 to 2026-04-30; read as cml 173 `sublink_4` | A4 (Fig 12), A3 choice |
 | `storm_2026-02_vband.csv` + `_meta.csv` | A1: 64.8 GHz, 2.9 km; A2: 68.0 GHz, 1.4 km; 6-min level (dBm), 21-24 Feb 2026 | A2 (Fig 10e) |
-| `coldsnow_2026-01_vband.csv` + `_meta.csv` | B1-B4: 67.0 GHz 2.1 km, 67.0 GHz 1.6 km, 65.9 GHz 2.8 km, 65.9 GHz 2.2 km; 6-min level (dBm), 24-27 Jan 2026 | A6 (Fig 14a) |
+| `coldsnow_2026-01_vband.csv` + `_meta.csv` | B1-B4: 67.0 GHz 2.1 km, 67.0 GHz 1.6 km, 65.9 GHz 2.8 km, 65.9 GHz 2.2 km; 6-min level (dBm), 24-27 Jan 2026 | A5 (Fig 14a) |
 | `pws_fig11_2024.csv`, `pws_metadata.csv` | Weather Underground stations (rain rate and amount, temperature, humidity) for the two Fig 11 events, and the station list. Extract of the OpenMesh PWS record (CC BY-NC 4.0, data from Weather Underground) | A3 (Fig 11), D1 |
 | `paper_fig15_parts.csv`, `paper_fig15_steps.csv`, `paper_fig15_points.csv`, `paper_fig15_qc_excluded.csv` | the paper's Fig 15 selection, times and ids only: storm parts and their post-event windows, the selected 10-min steps, the sublink x storm-part points, and the sublinks its quality check dropped | A7 (Fig 15) |
 
@@ -191,7 +191,7 @@ A1 counts the record as published, without these series (58 upper V-band sublink
 ```
 README.md                    this file
 01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
-02_openmesh_analysis.ipynb   Sec 3, 5: the data (D1-D3), the paper (A1-A7, each with "your choice" cells), more (A5+, X2-X3)
+02_openmesh_analysis.ipynb   Sec 3, 5: the data (D1-D3), the paper (A1-A7, each with "your choice" cells), more (A6+, X2-X3)
 03_methods.ipynb             tutorial: picking links, time series, wet / dry, baselines, rain retrieval, detection
 common.py                    paths, Zenodo download by DOI (md5 checked), results table
 experiments.py               E1-E4

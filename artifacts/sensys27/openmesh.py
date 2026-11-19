@@ -5,7 +5,7 @@
     fig10e()              A2  Fig 10e, five upper V-band links, 22-24 Feb 2026
     fig11()               A3  Fig 11, four bands in dry vs. wet snow
     fig12(), dualband_events(), gallery()   A4  Fig 12, the dual-band path, and every event both radios saw
-    fig14()               A5  Fig 14 (b, c), post-event attenuation
+    fig14()               A6  Fig 14 (b, c), post-event attenuation
 
 The three 60 GHz series the record lacks are read from data/ (see README, "Data missing from OpenMesh v2.0.0").
 """
@@ -235,7 +235,7 @@ def storm_series():
 
 
 def fig10e():
-    """Saves figures/fig10e_storm_vband.{png,pdf}; checks that the traces fade during the snowfall and recover."""
+    """Saves figures/snowstorm_vband_links.{png,pdf}; checks that the traces fade during the snowfall and recover."""
     d = storm_series()
     x0, x1 = pd.Timestamp(WIN[0]), pd.Timestamp(WIN[1])
     au, bu = et_to_utc(WIN[0]), et_to_utc(WIN[1])
@@ -289,7 +289,7 @@ def fig10e():
     check("A2", "at (d), +-1 h: links within 2 dB of baseline (paper: all five)", int((t.at_d > -2).sum()))
     FIG.mkdir(exist_ok=True)
     for ext in ("png", "pdf"):
-        fig.savefig(FIG / f"fig10e_storm_vband.{ext}", dpi=200, bbox_inches="tight")
+        fig.savefig(FIG / f"snowstorm_vband_links.{ext}", dpi=200, bbox_inches="tight")
     return t
 
 
@@ -530,7 +530,7 @@ def mb_draw(ev, fig, x0f, w, left=True, E=None):
     return d
 
 
-def fig11(events=None, name="fig11_multiband"):
+def fig11(events=None, name="dry_vs_wet_snow_four_bands"):
     """Fig 11 (default: the paper's two events and links). events: {key: dict like MB_EV[...]} to draw other events or
     links (missing keys are taken from the paper's entry). Saves figures/<name>.{png,pdf}."""
     FIG.mkdir(exist_ok=True)
@@ -639,7 +639,7 @@ def handles():
 
 
 def fig12():
-    """Fig 12 (b) rain and (c) snow, with the paper's minima checked. Saves figures/fig12_dualband.{png,pdf}."""
+    """Fig 12 (b) rain and (c) snow, with the paper's minima checked. Saves figures/one_path_two_frequencies.{png,pdf}."""
     FIG.mkdir(exist_ok=True)
     fig = plt.figure(figsize=(10, 3.4))
     for j, ev in enumerate(("rain", "snow")):
@@ -661,7 +661,7 @@ def fig12():
         check("A4", f"{ev}: ASOS peak (30-min mean)", round(float(w(d["asos"]).max()), 2), p["asos_max"], TOL_MMH, "mm/h")
     fig.legend(handles=handles(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.0))
     for ext in ("png", "pdf"):
-        fig.savefig(FIG / f"fig12_dualband.{ext}", dpi=200, bbox_inches="tight")
+        fig.savefig(FIG / f"one_path_two_frequencies.{ext}", dpi=200, bbox_inches="tight")
     return fig
 
 
@@ -727,9 +727,9 @@ def dualband_events(wet=0.2, merge="3h", min_total=4.0, min_cover=0.6, pre="6h",
         x0, x1 = et_to_utc(e["x0"]), et_to_utc(e["x1"])
         df.loc[(df.start_utc < x1) & (df.end_utc > x0), "paper_fig12"] = ev
     FIG.mkdir(exist_ok=True)
-    df.drop(columns=["start_utc", "end_utc"]).to_csv(FIG / "dualband_events.csv", index=False)
+    df.drop(columns=["start_utc", "end_utc"]).to_csv(FIG / "one_path_two_frequencies_events.csv", index=False)
     print(f"{len(df)} events with both radios ({BOTH[0]} to {BOTH[1][:10]}): "
-          + ", ".join(f"{k} {n}" for k, n in df.phase.value_counts().items()) + "; figures/dualband_events.csv")
+          + ", ".join(f"{k} {n}" for k, n in df.phase.value_counts().items()) + "; figures/one_path_two_frequencies_events.csv")
     check("A4", "events with both radios (scan)", int(len(df)))
     for ph in ("rain", "snow", "mixed"):
         x = df[df.phase == ph]
@@ -753,7 +753,7 @@ def pick(df, n_rain=4, n_snow=4):
 
 def gallery(df, n_rain=4, n_snow=4, pad="6h"):
     """Small multiples of the picked events, relative to each radio's 6-h pre-event baseline.
-    Saves figures/dualband_gallery.{png,pdf}."""
+    Saves figures/one_path_two_frequencies_gallery.{png,pdf}."""
     sel = pick(df, n_rain, n_snow)
     ncol = 4
     nrow = int(np.ceil(len(sel) / ncol))
@@ -783,13 +783,13 @@ def gallery(df, n_rain=4, n_snow=4, pad="6h"):
                       f"5.6 GHz {e.drop_5p6ghz_db:+.0f} dB", loc="left", fontsize=8.5)
     fig.legend(handles=handles(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.0))
     for ext in ("png", "pdf"):
-        fig.savefig(FIG / f"dualband_gallery.{ext}", dpi=170, bbox_inches="tight")
+        fig.savefig(FIG / f"one_path_two_frequencies_gallery.{ext}", dpi=170, bbox_inches="tight")
     cols = ["start_et", "phase", "hours", "asos_total_mm", "asos_peak_mmh", "drop_66ghz_db", "drop_5p6ghz_db",
             "ratio_66_over_5p6", "samples_per_h_66ghz", "paper_fig12"]
     return fig, sel[cols]
 
 
-# ---- A5: Fig 14 (b, c), post-event attenuation, by the paper's method -----------------------------------------------
+# ---- A6: Fig 14 (b, c), post-event attenuation, by the paper's method -----------------------------------------------
 # A port of the paper's antenna study (classifier code), on public data only:
 #   grid     10 min, 2023-11-01 to 2026-03-06 (the paper's study period)
 #   classes  METAR / SPECI present weather at LGA and JFK (NYC from July 2024), the most recent report of each station
@@ -811,11 +811,11 @@ STEP = pd.Timedelta("10min")
 _SKIP = ("BL", "DR", "VC")
 SEVERITY = {"dry": 0, "rain": 1, "mixed": 2, "snow": 3}
 TO_SEVERITY = {"dry": "dry", "rain": "rain", "snowmix": "mixed", "other": "mixed", "snow": "snow"}
-A5_PRE = "6h"
-A5_B_LINK = ("18", "sublink_1", "66.96 GHz, 1.30 km")
-A5_B_EVENTS = {"rain": ("2024-06-30 20:00", 0.5833), "warm snow": ("2024-02-13 04:50", 0.5833),
+A6_PRE = "6h"
+A6_B_LINK = ("18", "sublink_1", "66.96 GHz, 1.30 km")
+A6_B_EVENTS = {"rain": ("2024-06-30 20:00", 0.5833), "warm snow": ("2024-02-13 04:50", 0.5833),
                "cold snow": ("2024-01-16 01:00", 3.5)}          # start (UTC) and the paper's end shift (h)
-A5_PAPER_C = {"Rain": {0: 12.6, 2: 6.5, 6: 5.3, 12: 3.8}, "Snow": {0: 39.3, 2: 32.0, 6: 13.1, 12: 10.2},
+A6_PAPER_C = {"Rain": {0: 12.6, 2: 6.5, 6: 5.3, 12: 3.8}, "Snow": {0: 39.3, 2: 32.0, 6: 13.1, 12: 10.2},
               "Dry weather": {0: 1.6, 2: 2.4, 6: 2.9, 12: 2.6}}
 ACC_COL = {"rain": "k", "Rain": "k", "warm snow": "#7b3fa0", "cold snow": "#1aa7c6", "Snow": "#CC79A7",
            "Dry weather": "0.6", "Wet snow": "#7b3fa0", "Dry snow": "#1aa7c6"}
@@ -941,7 +941,7 @@ def paper_events(max_gap="3h", min_hours=1.0):
     return ev
 
 
-def placebo_events(ev, n=600, seed=0, pre=A5_PRE, post_max_h=48):
+def placebo_events(ev, n=600, seed=0, pre=A6_PRE, post_max_h=48):
     """Pseudo-events in dry weather (the paper's placebo): random durations from the events, no precipitation from `pre`
     before to post_max_h after."""
     rng = np.random.default_rng(seed)
@@ -963,7 +963,7 @@ def placebo_events(ev, n=600, seed=0, pre=A5_PRE, post_max_h=48):
     return pe
 
 
-def paper_link_events(keys, ev, pre=A5_PRE, lead_h=12, lag_h=36, post_max_h=48, min_cover=0.6, min_pre_valid=0.3):
+def paper_link_events(keys, ev, pre=A6_PRE, lead_h=12, lag_h=36, post_max_h=48, min_cover=0.6, min_pre_valid=0.3):
     """Link x event table and traces (A from the event end), as the paper's antenna study."""
     lv, meta = kv_levels()
     level = lv[keys].values.T
@@ -1030,7 +1030,7 @@ def persistence(L, tr, classes, smooth_h=1.0, n_boot=1000, seed=0, affected_db=2
 
 
 def study14():
-    """Everything Fig 14 b / c and A5+ need: events, placebo, link-events of all K/V sublinks, the common sublinks."""
+    """Everything Fig 14 b / c and A6+ need: events, placebo, link-events of all K/V sublinks, the common sublinks."""
     if "study14" in _cache:
         return _cache["study14"]
     ev = paper_events()
@@ -1047,7 +1047,7 @@ def study14():
     return _cache["study14"]
 
 
-def _panel_b(ax, link=A5_B_LINK, events=A5_B_EVENTS):
+def _panel_b(ax, link=A6_B_LINK, events=A6_B_EVENTS):
     ev, L, tr, common, keys = study14()
     key = f"{link[0]}/{link[1]}"
     hours = tr.columns.values.astype(float)
@@ -1091,41 +1091,41 @@ def _panel_c(ax, keys=None, classes=None):
     return h, P
 
 
-def fig14(link=A5_B_LINK, events=A5_B_EVENTS, keys=None, classes=None, name="fig14bc_post_event"):
+def fig14(link=A6_B_LINK, events=A6_B_EVENTS, keys=None, classes=None, name="post_event_snow_vs_rain"):
     """Fig 14 b, c. Defaults: the paper's link, events and sublinks. Other choices: link=(cml, sublink, label),
     events={kind: (start UTC, end shift h)} from paper_events(), keys=[...] ('cml/sublink'), classes={label: [kinds]}.
     Saves figures/<name>.{png,pdf}."""
     fig, (axb, axc) = plt.subplots(1, 2, figsize=(10, 3.6))
     curves = _panel_b(axb, link, events)
     h, P = _panel_c(axc, keys, classes)
-    fig.suptitle("A5 (Fig 14b, c): post-event attenuation", x=0.01, ha="left", fontsize=10)
+    fig.suptitle("A6 (Fig 14b, c): post-event attenuation", x=0.01, ha="left", fontsize=10)
     _save(fig, name)
-    if link == A5_B_LINK and events == A5_B_EVENTS and keys is None and classes is None:
+    if link == A6_B_LINK and events == A6_B_EVENTS and keys is None and classes is None:
         at = lambda x, a, t, w=0.25: float(np.nanmean(a[np.abs(x - t) <= w]))
         if "rain" in curves:
             x_, a_ = curves["rain"]
             below = x_[(x_ >= 0) & (pd.Series(a_).rolling(3, center=True, min_periods=1).median().values <= 1.0)]
-            check("A5", "(b) rain: hours from the end until A <= 1 dB (1-dB steps; paper: about 0.5)",
+            check("A6", "(b) rain: hours from the end until A <= 1 dB (1-dB steps; paper: about 0.5)",
                   round(float(below.min()), 2) if len(below) else float("nan"), ("<=", 1.0), unit="h")
         if "warm snow" in curves:
-            check("A5", "(b) near-0 C snow: A at the end (paper ~11)", round(at(*curves["warm snow"], 0.0), 1), unit="dB")
-            check("A5", "(b) near-0 C snow: A at +2 h (paper ~3)", round(at(*curves["warm snow"], 2.0), 1), unit="dB")
+            check("A6", "(b) near-0 C snow: A at the end (paper ~11)", round(at(*curves["warm snow"], 0.0), 1), unit="dB")
+            check("A6", "(b) near-0 C snow: A at +2 h (paper ~3)", round(at(*curves["warm snow"], 2.0), 1), unit="dB")
         if "cold snow" in curves:
             for t in (2, 6, 11.5):
-                check("A5", f"(b) cold snow: A at +{t:g} h (paper 7-9)", round(at(*curves["cold snow"], t), 1),
+                check("A6", f"(b) cold snow: A at +{t:g} h (paper 7-9)", round(at(*curves["cold snow"], t), 1),
                       unit="dB")
-        check("A5", "(c) sublinks (paper: 68; some of its links are not in 2.0.0)", len(set(keys or study14()[3])))
-        for lab, ref in A5_PAPER_C.items():
+        check("A6", "(c) sublinks (paper: 68; some of its links are not in 2.0.0)", len(set(keys or study14()[3])))
+        for lab, ref in A6_PAPER_C.items():
             for t, v in ref.items():
-                check("A5", f"(c) {lab}: % attenuated at +{t} h", round(100 * float(P[lab]["mean"][np.argmin(np.abs(h - t))]), 1),
+                check("A6", f"(c) {lab}: % attenuated at +{t} h", round(100 * float(P[lab]["mean"][np.argmin(np.abs(h - t))]), 1),
                       v, 3.0, "%")
-        check("A5", "(c) storms, rain (paper: 97)", P["Rain"]["events"], 97, 10)
-        check("A5", "(c) storms, snow (paper: 15)", P["Snow"]["events"], 15, 3)
+        check("A6", "(c) storms, rain (paper: 97)", P["Rain"]["events"], 97, 10)
+        check("A6", "(c) storms, snow (paper: 15)", P["Snow"]["events"], 15, 3)
     return pd.DataFrame({lab: {t: round(100 * float(d["mean"][np.argmin(np.abs(h - t))]), 1)
                                for t in (-3, 0, 2, 6, 12)} for lab, d in P.items()})
 
 
-# ---- A5+: more antenna views (beyond the paper) ------------------------------------------------------------------
+# ---- A6+: more antenna views (beyond the paper) ------------------------------------------------------------------
 
 def recovery_hours(a, hours, thr=1.0, hold_h=1.0):
     """Hours from the event end until A stays below thr for hold_h (NaN: not within the trace)."""
@@ -1136,7 +1136,7 @@ def recovery_hours(a, hours, thr=1.0, hold_h=1.0):
     return hours[hours >= 0][np.argmax(run)] if run.any() else np.nan
 
 
-def fig14_extra(keys=None, name="fig14x_antenna_extra"):
+def fig14_extra(keys=None, name="antenna_recovery_extra"):
     """(a) recovery time (A below 1 dB for 1 h) after rain, near-0 C snow and cold snow, link-events that faded;
     (b) share attenuated, near-0 C vs. cold snow vs. rain (same sublinks as Fig 14c)."""
     ev, L, tr, common, allkeys = study14()
@@ -1172,12 +1172,12 @@ def fig14_extra(keys=None, name="fig14x_antenna_extra"):
     a2.set_xlabel("Hours since event end"); a2.set_ylabel("Link-events attenuated (%)")
     a2.set_title("(b) near-0 °C (wet) vs. cold (dry) snow", loc="left", fontsize=9.5); a2.legend(fontsize=7.5)
     a2.grid(alpha=.3)
-    fig.suptitle("A5+ (beyond the paper): antenna recovery after rain, near-0 °C snow and cold snow", x=0.01,
+    fig.suptitle("A6+ (beyond the paper): antenna recovery after rain, near-0 °C snow and cold snow", x=0.01,
                  ha="left", fontsize=10)
     for k, v in out.items():
-        check("A5+", f"{k}: median recovery time ({v['n']} faded link-events)", round(v["median_h"], 1), unit="h")
-        check("A5+", f"{k}: % recovered within 1 h", round(v["within_1h"], 1), unit="%")
-        check("A5+", f"{k}: % not recovered within 12 h", round(v["not_in_12h"], 1), unit="%")
+        check("A6+", f"{k}: median recovery time ({v['n']} faded link-events)", round(v["median_h"], 1), unit="h")
+        check("A6+", f"{k}: % recovered within 1 h", round(v["within_1h"], 1), unit="%")
+        check("A6+", f"{k}: % not recovered within 12 h", round(v["not_in_12h"], 1), unit="%")
     _save(fig, name)
     return pd.DataFrame(out).T.round(1)
 
@@ -1188,25 +1188,25 @@ def _save(fig, name):
         fig.savefig(FIG / f"{name}.{ext}", dpi=200, bbox_inches="tight")
 
 
-# ---- A6: Fig 14a, upper V-band links after the cold snow of 25-26 January 2026 ---------------------------------------
+# ---- A5: Fig 14a, upper V-band links after the cold snow of 25-26 January 2026 ---------------------------------------
 # As the paper's figure script: the five links of the paper's panel (identified by matching the raw network archive),
 # relative RSS = level - 75th percentile of the plotted window, offset by 5 dB; recovery (red diamond) = the first
 # time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB. One link is in OpenMesh
 # v2.0.0 (cml 12); the other four come from data/coldsnow_2026-01_vband.csv (three airFiber 60 LR radios and one Wave
 # Nano path, not in 2.0.0). Precipitation: ASOS mean of the 5 stations; T and T_w from ASOS (the paper: NYS Mesonet).
 
-A6_WIN = ("2026-01-24 07:08", "2026-01-27 05:29")        # ET, as the paper
-A6_SNOW = ("2026-01-25 07:00", "2026-01-26 02:00")       # ET, the paper's snowy interval
-A6_LINKS = [  # (source, id, sublink, label)
+A5_WIN = ("2026-01-24 07:08", "2026-01-27 05:29")        # ET, as the paper
+A5_SNOW = ("2026-01-25 07:00", "2026-01-26 02:00")       # ET, the paper's snowy interval
+A5_LINKS = [  # (source, id, sublink, label)
     ("additional", "B1", None, "67.0 GHz, 2.1 km"), ("record", "12", "sublink_1", "68.0 GHz, 4.4 km"),
     ("additional", "B2", None, "67.0 GHz, 1.6 km"), ("additional", "B3", None, "65.9 GHz, 2.8 km"),
     ("additional", "B4", None, "65.9 GHz, 2.2 km")]
-A6_CSV = DATA / "coldsnow_2026-01_vband.csv"
+A5_CSV = DATA / "coldsnow_2026-01_vband.csv"
 
 
 def _a6_series(src, i, sub, a, b):
     if src == "additional":
-        d = pd.read_csv(A6_CSV, parse_dates=["time_utc"])
+        d = pd.read_csv(A5_CSV, parse_dates=["time_utc"])
         return d[d.series == i].set_index("time_utc").rsl_dbm.loc[a:b]
     return level(i, sub, a, b)
 
@@ -1232,14 +1232,14 @@ def _a6_deepest(n, x0, x1, s0, s1, au, bu):
     return [b for _, b in sorted(out)[:n]]
 
 
-def fig14a(links=None, win=A6_WIN, snow=A6_SNOW, pick=None, n=5, name="fig14a_cold_snow_links"):
-    """Fig 14a. Default: the paper's five links, window and snowy interval. links: a list like A6_LINKS;
+def fig14a(links=None, win=A5_WIN, snow=A5_SNOW, pick=None, n=5, name="cold_snow_slow_recovery"):
+    """Fig 14a. Default: the paper's five links, window and snowy interval. links: a list like A5_LINKS;
     pick="deepest": the n record paths with the deepest fade instead. Saves figures/<name>.{png,pdf}."""
     OFF = 5                                                   # the paper's offset between traces (dB)
     x0, x1 = pd.Timestamp(win[0]), pd.Timestamp(win[1])
     s0, s1 = pd.Timestamp(snow[0]), pd.Timestamp(snow[1])
     au, bu = et_to_utc(win[0]) - pd.Timedelta("1h"), et_to_utc(win[1]) + pd.Timedelta("1h")
-    links = _a6_deepest(n, x0, x1, s0, s1, au, bu) if pick == "deepest" else (links or A6_LINKS)
+    links = _a6_deepest(n, x0, x1, s0, s1, au, bu) if pick == "deepest" else (links or A5_LINKS)
     ids = ("EWR", "JFK", "LGA", "NYC", "TEB")
     rate = to_et(asos_rate(au, bu, ids).resample("10min").mean())
     T = asos_frame(au, bu, ids, "temperature")
@@ -1277,17 +1277,17 @@ def fig14a(links=None, win=A6_WIN, snow=A6_SNOW, pick=None, n=5, name="fig14a_co
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %-d\n%H:%M"))
     for a_ in (axp, axt, ax):
         a_.grid(axis="x", alpha=.4)
-    axp.set_title(f"A6 (Fig 14a): upper V-band links after the snow of {s0:%-d %b %Y} (red diamonds: recovery)",
+    axp.set_title(f"A5 (Fig 14a): upper V-band links after the snow of {s0:%-d %b %Y} (red diamonds: recovery)",
                   loc="left", fontsize=9.5)
     t = pd.DataFrame(rows).set_index("link")
-    if links is A6_LINKS or links == A6_LINKS:
+    if links is A5_LINKS or links == A5_LINKS:
         late = int((t.recovery_h_after_end.fillna(99) > 3).sum())
-        check("A6", "links recovering > 3 h after the snow ends (paper: hours, most links)", late, (">=", 3))
-        check("A6", "links not recovered in the window (paper: the bottom link)",
+        check("A5", "links recovering > 3 h after the snow ends (paper: hours, most links)", late, (">=", 3))
+        check("A5", "links not recovered in the window (paper: the bottom link)",
               int(t.recovery_h_after_end.isna().sum()), 1, 0)
-        check("A6", "the link not recovered is the bottom one", "yes" if (t.recovery_h_after_end.isna().iloc[-1]
+        check("A5", "the link not recovered is the bottom one", "yes" if (t.recovery_h_after_end.isna().iloc[-1]
               and t.recovery_h_after_end.isna().sum() == 1) else "no", "yes")
-        check("A6", "air temperature max in the window (paper: below freezing)", round(float(T.loc[x0:x1].max()), 1),
+        check("A5", "air temperature max in the window (paper: below freezing)", round(float(T.loc[x0:x1].max()), 1),
               ("<=", 0.0), unit="°C")
     _save(fig, name)
     return t
@@ -1377,7 +1377,7 @@ def _a7_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_paper_lin
     return P
 
 
-def fig15(name="fig15_post_len", parts=None, steps=None, bands=("V-high", "5 GHz"), use_paper_links=True):
+def fig15(name="attenuation_vs_path_length", parts=None, steps=None, bands=("V-high", "5 GHz"), use_paper_links=True):
     """Fig 15 as a 2 x 2 grid (rows rain / snow, columns during / after). Defaults: the paper's storm parts and steps;
     parts / steps: tables in the layout of data/paper_fig15_*.csv to use other storms. Saves figures/<name>.{png,pdf}."""
     P = _a7_points(parts, steps, use_paper_links=use_paper_links)
@@ -1436,17 +1436,17 @@ def _capture(fn, name, *a, **k):
 
 def network_overview():
     """D1: the paths on a map by band, with the ASOS gauges and the PWS stations (PWS record), and the per-band
-    table. Saves figures/d1_network_map and d1_link_features_{1,2}. Uses the record's openmesh_tools.plots."""
+    table. Saves figures/network_map and link_features_{1,2}. Uses the record's openmesh_tools.plots."""
     from openmesh_tools import io as oio, plots
     lm = oio.link_meta()
-    _capture(plots.network_map, "d1_network_map", lm, pws_metadata=str(PWS_META))
-    _capture(plots.link_features, "d1_link_features", lm, fontsize=11)
+    _capture(plots.network_map, "network_map", lm, pws_metadata=str(PWS_META))
+    _capture(plots.link_features, "link_features", lm, fontsize=11)
     return plots.network_table(lm)
 
 
 def weather_overview():
     """D2: the three winters at JFK (GHCN daily snowfall, snow depth, max / min temperature), with the ASOS events of
-    Fig 14 (the paper's METAR events) marked by type and the record's ten radar days. Saves figures/d2_weather_overview.{png,pdf}."""
+    Fig 14 (the paper's METAR events) marked by type and the record's ten radar days. Saves figures/three_winters_weather.{png,pdf}."""
     g = ghcn()
     j = g[g.ghcn_id == "USW00094789"].copy()               # JFK, NWS first-order station
     j["date"] = pd.to_datetime(j.date)
@@ -1469,7 +1469,7 @@ def weather_overview():
     a2.axhline(0, color="0.4", lw=0.8); a2.set_ylabel("T min-max (°C)")
     for a_ in (a1, a2):
         a_.grid(alpha=.3)
-    _save(fig, "d2_weather_overview")
+    _save(fig, "three_winters_weather")
     w = j[j.date.dt.month.isin([11, 12, 1, 2, 3])]
     season = (w.date - pd.offsets.MonthBegin(11)).dt.year.where(w.date.dt.month >= 11, w.date.dt.year - 1)
     tab = w.groupby(season).agg(snowfall_cm=("snowfall_mm", lambda s: s.sum() / 10),
@@ -1485,9 +1485,9 @@ def weather_overview():
 
 def sampling():
     """D3: the record's sampling over time (1-min aggregates to Apr 2025, the network's polling interval after it),
-    from the record's openmesh_tools.plots.windows. Saves figures/d3_sampling."""
+    from the record's openmesh_tools.plots.windows. Saves figures/sampling_over_time."""
     from openmesh_tools import plots
-    return _capture(plots.windows, "d3_sampling")
+    return _capture(plots.windows, "sampling_over_time")
 
 
 # ---- X: additional analyses with the record's own tools (end of the notebook) -----------------------------------------
@@ -1499,7 +1499,7 @@ def accumulation(days=X_DAYS):
     """X2: rain from the links (ITU-R P.838-3 power law, the record's analysis.rain_accumulation) against the radar along
     the same paths, the ASOS gauges and GHCN, on the record's radar days with minute data: four rain days and the
     wet-snow day 13 Feb 2024 (the Fig 11b event). The power law is a rain retrieval: on the snow day its result is
-    attenuation-equivalent rain. Saves figures/x2_accumulation."""
+    attenuation-equivalent rain. Saves figures/link_rain_vs_radar_and_gauges."""
     from openmesh_tools import analysis, plots, io as oio
     kinds = dict(zip(oio.radar_events().day.dt.strftime("%Y-%m-%d"), oio.radar_events().kind))
     orig = analysis.radar_on_paths                 # the record's helper reads the "rain" radar file; snow days have
@@ -1509,7 +1509,7 @@ def accumulation(days=X_DAYS):
         tab, res = analysis.rain_accumulation(days)
     finally:
         analysis.radar_on_paths = orig
-    _capture(plots.accumulation, "x2_accumulation", res)
+    _capture(plots.accumulation, "link_rain_vs_radar_and_gauges", res)
     for d_ in days:
         c = tab[d_]
         ratio = c["links, median (mm)"] / c["ASOS, median (mm)"] if c["ASOS, median (mm)"] else np.nan

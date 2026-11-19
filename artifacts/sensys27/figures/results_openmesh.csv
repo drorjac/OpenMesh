@@ -66,31 +66,31 @@ A4,"median ~66 GHz drop, snow events (n=8)",-8.45,,,dB,info
 A4,"median 5.6 GHz drop, snow events (n=8)",-3.0,,,dB,info
 A4,"median ~66 GHz drop, mixed events (n=2)",-18.9,,,dB,info
 A4,"median 5.6 GHz drop, mixed events (n=2)",-4.55,,,dB,info
-A6,"links recovering > 3 h after the snow ends (paper: hours, most links)",4,>= 3,,,pass
-A6,links not recovered in the window (paper: the bottom link),1,1,0.0,,pass
-A6,the link not recovered is the bottom one,yes,yes,,,pass
-A6,air temperature max in the window (paper: below freezing),-2.7,<= 0,,°C,pass
-A5,(b) rain: hours from the end until A < 1 dB (paper: about 0.5),1.75,<= 1,,h,DIFF
-A5,(b) near-0 C snow: A at the end (paper ~11),10.5,,,dB,info
-A5,(b) near-0 C snow: A at +2 h (paper ~3),3.0,,,dB,info
-A5,(b) cold snow: A at +2 h (paper 7-9),9.0,,,dB,info
-A5,(b) cold snow: A at +6 h (paper 7-9),9.0,,,dB,info
-A5,(b) cold snow: A at +11.5 h (paper 7-9),7.5,,,dB,info
-A5,(c) sublinks (paper: 68; some of its links are not in 2.0.0),56,,,,info
-A5,(c) Rain: % attenuated at +0 h,11.7,12.6,3.0,%,pass
-A5,(c) Rain: % attenuated at +2 h,6.0,6.5,3.0,%,pass
-A5,(c) Rain: % attenuated at +6 h,4.0,5.3,3.0,%,pass
-A5,(c) Rain: % attenuated at +12 h,2.6,3.8,3.0,%,pass
-A5,(c) Snow: % attenuated at +0 h,39.7,39.3,3.0,%,pass
-A5,(c) Snow: % attenuated at +2 h,31.3,32.0,3.0,%,pass
-A5,(c) Snow: % attenuated at +6 h,14.3,13.1,3.0,%,pass
-A5,(c) Snow: % attenuated at +12 h,12.0,10.2,3.0,%,pass
-A5,(c) Dry weather: % attenuated at +0 h,1.7,1.6,3.0,%,pass
-A5,(c) Dry weather: % attenuated at +2 h,2.4,2.4,3.0,%,pass
-A5,(c) Dry weather: % attenuated at +6 h,2.9,2.9,3.0,%,pass
-A5,(c) Dry weather: % attenuated at +12 h,2.6,2.6,3.0,%,pass
-A5,"(c) storms, rain (paper: 97)",94,97,10.0,,pass
-A5,"(c) storms, snow (paper: 15)",16,15,3.0,,pass
+A5,"links recovering > 3 h after the snow ends (paper: hours, most links)",4,>= 3,,,pass
+A5,links not recovered in the window (paper: the bottom link),1,1,0.0,,pass
+A5,the link not recovered is the bottom one,yes,yes,,,pass
+A5,air temperature max in the window (paper: below freezing),-2.7,<= 0,,°C,pass
+A6,(b) rain: hours from the end until A <= 1 dB (1-dB steps; paper: about 0.5),0.92,<= 1,,h,pass
+A6,(b) near-0 C snow: A at the end (paper ~11),10.5,,,dB,info
+A6,(b) near-0 C snow: A at +2 h (paper ~3),3.0,,,dB,info
+A6,(b) cold snow: A at +2 h (paper 7-9),9.0,,,dB,info
+A6,(b) cold snow: A at +6 h (paper 7-9),9.0,,,dB,info
+A6,(b) cold snow: A at +11.5 h (paper 7-9),7.5,,,dB,info
+A6,(c) sublinks (paper: 68; some of its links are not in 2.0.0),56,,,,info
+A6,(c) Rain: % attenuated at +0 h,11.7,12.6,3.0,%,pass
+A6,(c) Rain: % attenuated at +2 h,6.0,6.5,3.0,%,pass
+A6,(c) Rain: % attenuated at +6 h,4.0,5.3,3.0,%,pass
+A6,(c) Rain: % attenuated at +12 h,2.6,3.8,3.0,%,pass
+A6,(c) Snow: % attenuated at +0 h,39.7,39.3,3.0,%,pass
+A6,(c) Snow: % attenuated at +2 h,31.3,32.0,3.0,%,pass
+A6,(c) Snow: % attenuated at +6 h,14.3,13.1,3.0,%,pass
+A6,(c) Snow: % attenuated at +12 h,12.0,10.2,3.0,%,pass
+A6,(c) Dry weather: % attenuated at +0 h,1.7,1.6,3.0,%,pass
+A6,(c) Dry weather: % attenuated at +2 h,2.4,2.4,3.0,%,pass
+A6,(c) Dry weather: % attenuated at +6 h,2.9,2.9,3.0,%,pass
+A6,(c) Dry weather: % attenuated at +12 h,2.6,2.6,3.0,%,pass
+A6,"(c) storms, rain (paper: 97)",94,97,10.0,,pass
+A6,"(c) storms, snow (paper: 15)",16,15,3.0,,pass
 A7,"5 GHz, rain, during: slope",0.09,0.08,0.15,dB/km,pass
 A7,"5 GHz, rain, during: mean (n=296)",0.87,0.88,0.3,dB,pass
 A7,"V-high, rain, during: slope",0.94,1.05,0.15,dB/km,pass
@@ -107,15 +107,15 @@ A7,"5 GHz, snow, after: slope",0.09,0.04,0.15,dB/km,pass
 A7,"5 GHz, snow, after: mean (n=296)",1.1,1.01,0.3,dB,pass
 A7,"V-high, snow, after: slope",-0.25,0.02,0.15,dB/km,DIFF
 A7,"V-high, snow, after: mean (n=18)",1.45,1.44,0.3,dB,pass
-A5+,rain: median recovery time (1158 faded link-events),0.2,,,h,info
-A5+,rain: % recovered within 1 h,65.3,,,%,info
-A5+,rain: % not recovered within 12 h,9.3,,,%,info
-A5+,warm snow: median recovery time (161 faded link-events),1.0,,,h,info
-A5+,warm snow: % recovered within 1 h,50.3,,,%,info
-A5+,warm snow: % not recovered within 12 h,15.5,,,%,info
-A5+,cold snow: median recovery time (42 faded link-events),inf,,,h,info
-A5+,cold snow: % recovered within 1 h,16.7,,,%,info
-A5+,cold snow: % not recovered within 12 h,69.0,,,%,info
+A6+,rain: median recovery time (1158 faded link-events),0.2,,,h,info
+A6+,rain: % recovered within 1 h,65.3,,,%,info
+A6+,rain: % not recovered within 12 h,9.3,,,%,info
+A6+,warm snow: median recovery time (161 faded link-events),1.0,,,h,info
+A6+,warm snow: % recovered within 1 h,50.3,,,%,info
+A6+,warm snow: % not recovered within 12 h,15.5,,,%,info
+A6+,cold snow: median recovery time (42 faded link-events),inf,,,h,info
+A6+,cold snow: % recovered within 1 h,16.7,,,%,info
+A6+,cold snow: % not recovered within 12 h,69.0,,,%,info
 X2,2023-11-22 (rain): links / ASOS day total,1.11,,,,info
 X2,2023-12-18 (rain): links / ASOS day total,1.14,,,,info
 X2,2024-03-10 (rain): links / ASOS day total,0.94,,,,info

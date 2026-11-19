@@ -73,7 +73,7 @@ def e1_sub6_sandbox():
     check("E1", "mean snow attenuation over the 6 distances", round(float(att.mean()), 2), 1.6, 0.05, "dB")
     check("E1", "max snow attenuation", float(att.max()), 2.5, 0, "dB")
     check("E1", "distances with lower RSS under snow", int((att > 0).sum()), 6, 0)
-    _save(fig, "fig05b_sub6_sandbox")
+    _save(fig, "sub6_radome_snow")
     return s
 
 
@@ -124,7 +124,7 @@ def e2_cdf():
     ks = ks_2samp(b, s)
     check("E2", "KS statistic, normal day vs storm", round(float(ks.statistic), 3), P["ks"], 0.005)
     check("E2", "KS p-value < 1e-4", bool(ks.pvalue < 1e-4), True)
-    _save(fig, "fig07a_sub6_cdf")
+    _save(fig, "sub6_snowstorm_cdf")
     tab = pd.DataFrame({k: dict(samples=len(x), hours=(x.index[-1] - x.index[0]) / pd.Timedelta("1h"), mean=x.mean(),
                                 var=x.var(), p1_p99=_p_range(x)) for k, x in ph.items()}).T
     return tab.round(2)
@@ -167,7 +167,7 @@ def e2_timeseries(om):
     check("E2", "corr(RSS, ASOS rate), storm, 30-min (paper: -0.32 vs Mesonet)", round(float(j.corr().iloc[0, 1]), 2))
     n_snow = int((hourly == "snow").sum())
     check("E2", "hours with METAR snow during the record", n_snow, unit="h")
-    _save(fig, "fig07b_sub6_storm_asos")
+    _save(fig, "sub6_snowstorm_timeseries")
     return fig
 
 
@@ -202,7 +202,7 @@ def e3_paam():
     near = lambda k: float((p[f"{k} Avg (dBm)"] - NOISE_FLOOR).max())
     check("E3", "heavy snow: max RSS above the noise floor", near("Snow Heavy"), unit="dB")
     check("E3", "heavy water: max RSS above the noise floor", near("Rain Heavy"), unit="dB")
-    _save(fig, "fig08_paam_28ghz")
+    _save(fig, "ka28_snow_and_water")
     return pd.Series(att).round(3).rename("mean attenuation (dB)")
 
 
@@ -225,5 +225,5 @@ def e4_terragraph():
     check("E4", "loss 0 -> 17, Node 2 Tx", round(float(n2tx[0] - n2tx[17]), 2), 7.35, 0.01, "dB")
     for lab, x in (("Node 1 Tx", n1tx), ("Node 2 Tx", n2tx)):
         check("E4", f"mean of 18-20 minus measurement 0, {lab}", round(float(x[18:21].mean() - x[0]), 2), unit="dB")
-    _save(fig, "fig09b_terragraph_60ghz")
+    _save(fig, "v60_snow_accretion")
     return t
