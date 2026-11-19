@@ -1,7 +1,8 @@
 # Artifact: Opportunistic Urban Snowfall Sensing from Wireless Mesh Network Measurements (SenSys '27)
 
 Code that rebuilds the paper's controlled-experiment results (Sec. 4) and its NYC Mesh link results (Sec. 3 and 5)
-from two public Zenodo records. Both are downloaded by DOI on the first run and checked against a pinned md5;
+from three public Zenodo records, and adds more analyses of the same data. All are downloaded by DOI on the first run
+and checked against a pinned md5;
 no dataset file is stored in this repository except the three short series of `data/` (1.3 MB, below).
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
@@ -9,7 +10,8 @@ Badges sought: Artifacts Available, Artifacts Functional.
 
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
-| OpenMesh v2.0.0 (NYC Mesh links, ASOS, METAR, GHCN) | [10.5281/zenodo.23283445](https://doi.org/10.5281/zenodo.23283445) | `openmesh-2.0.0.zip` | 606 MB | both notebooks |
+| OpenMesh v2.0.0 (NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools`) | [10.5281/zenodo.23283445](https://doi.org/10.5281/zenodo.23283445) | `openmesh-2.0.0.zip` | 606 MB | both notebooks |
+| OpenMesh PWS (Weather Underground, 37 stations, 2023-10 to 2024-07; CC BY-NC 4.0) | [10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286) | `PWS_NYC_WU.zip` | 15 MB | `02_openmesh_analysis` (map, Fig 11) |
 | COSMOS testbed links under snowfall and snow accretion | [10.5281/zenodo.24318736](https://doi.org/10.5281/zenodo.24318736) | `COSMOS_Snow_Data.zip` | 28 MB | `01_experiments` |
 
 ## Run
@@ -31,13 +33,14 @@ Figures (PNG and PDF) and the results tables go to `figures/`; the executed note
 `figures/` in the repository holds the outputs of our own run, so a run can be compared with them file by file.
 
 **Data options.** Cache folder: `cache/` (git-ignored), or `$SENSYS27_CACHE`. Already have a zip? Set `OPENMESH_ZIP` /
-`COSMOS_ZIP` to its path (md5-checked and unpacked, not downloaded). Already unpacked? Set `OPENMESH_DATA` /
-`COSMOS_DATA` to the folder. Until the COSMOS record is published, set `ZENODO_TOKEN` to a token that can read the draft.
+`PWS_ZIP` / `COSMOS_ZIP` to its path (md5-checked and unpacked, not downloaded). Already unpacked? Set `OPENMESH_DATA` /
+`PWS_DATA` / `COSMOS_DATA` to the folder. Until the COSMOS record is published, set `ZENODO_TOKEN` to a token that can read the draft.
 
-**Run time** (laptop, Apple M-series, records cached): `01_experiments` 10 s, `02_openmesh_analysis` 80 s. First run:
-plus the download (about 640 MB) and about 15 s for the md5 checks and unpacking.
-**Disk:** 640 MB of zips plus 630 MB unpacked (the zips can be deleted after the first run); outputs about 5 MB.
-**Memory:** under 4 GB.
+**Run time** (laptop, Apple M-series, records cached): `01_experiments` 10 s, `02_openmesh_analysis` 8 min (A7 reads
+every link for every event, about 3 min). First run: plus the download (about 650 MB) and about 20 s for the md5
+checks and unpacking.
+**Disk:** 650 MB of zips plus 800 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB.
+**Memory:** under 3 GB. **Network:** the map's basemap tiles are fetched only if `contextily` is installed (optional).
 
 ## What each item reproduces
 
@@ -57,17 +60,35 @@ Every number is printed next to the paper's value and tolerance and written to `
 
 ### `02_openmesh_analysis.ipynb`: NYC Mesh links (Sec. 3 and 5), code in `openmesh.py`
 
+The notebook has three parts: the data (D), the paper's results (A), more with the data (A5+, X).
+
 | Item | Paper | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
+| D1 | Sec 3, Fig 3 | the paths by band, the ASOS gauges and the PWS stations; link counts and lengths per band (the record's `openmesh_tools.plots`) | `d1_network_map`, `d1_link_features_*` |
+| D2 | Sec 3, Fig 4 | three winters at JFK (GHCN), the ASOS events by type, the ten radar days; per-winter table | `d2_weather_overview` |
+| D3 | Sec 3 | the record's sampling over time (1-min to Apr 2025, then the polling interval) | `d3_sampling` |
 | A1 | Abstract, Sec 3, Table 2 | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
 | A2 | Fig 10e: five upper V-band links, 22-24 Feb 2026 | the five links fade together during the snowfall, >= 3 of them by 10 dB or more (paper: roughly 10-20 dB) | `fig10e_storm_vband` |
-| A3 | Fig 11: four bands, dry (15-17 Jan 2024) vs. wet / mixed (12-14 Feb 2024) snow | upper V-band fade during dry snow (Jan, before the first METAR mixed report) within 3 dB; during wet snow (Feb) 10 dB or more; per-trace minima printed | `fig11_multiband` |
+| A3 | Fig 11: four bands, dry (15-17 Jan 2024) vs. wet / mixed (12-14 Feb 2024) snow | upper V-band fade during dry snow (Jan, before the first METAR mixed report) within 3 dB; during wet snow (Feb) 10 dB or more; ASOS and PWS totals printed | `fig11_multiband` |
 | A4 | Fig 12: dual-band path, 5.6 vs. ~66 GHz | rain: ~66 GHz minimum -19.5 dB at 23:15 ET on 5 Mar 2026, 5.6 GHz -4.37 dB; snow: -16.5 dB at 07:45 ET on 14 Dec 2025, 5.6 GHz -4.05 dB (±0.25 dB); ASOS peaks 10.16 and 1.78 mm/h (±0.5) | `fig12_dualband` |
-| A4+ | not in the paper: all 89 events both radios cover | informational | `dualband_events.csv`, `dualband_gallery` |
+| A6 | Fig 14a: V-band links after the cold snow of 25-26 Jan 2026 | at least 3 of the 5 links recover more than 3 h after the snow ends | `fig14a_cold_snow_links` |
 | A5 | Fig 14b, 14c: post-event attenuation | (b) at +6 h after the end: dry snow > wet snow > rain; (c) share of attenuated link-events higher after snow than after rain at 0, 3, 6 and 12 h. Values next to the paper's (~40 / 13 % at the end, ~10 / 4 % at +12 h) are printed | `fig14bc_post_event` |
+| A7 | Fig 15: attenuation vs. path length | upper V-band slope during the event larger in rain than in snow (paper +1.05 vs. +0.30 dB/km); after the event all slopes flatter than that rain slope. All slopes and median losses printed | `fig15_post_len` |
+| A5+ | beyond the paper | recovery time after rain, wet snow and dry snow; share attenuated, wet vs. dry snow | `fig14x_antenna_extra` |
+| X1 | beyond the paper | every event both radios of the dual-band path cover (89) | `dualband_events.csv`, `dualband_gallery` |
+| X2 | beyond the paper | rain from the links (ITU-R P.838-3) vs. radar and gauges on the record's radar days; link / ASOS day totals printed (rain days near 1, the wet-snow day well above) | `x2_accumulation` |
+| X3 | beyond the paper | outages per band in dry, light and heavy rain (table) | table in the notebook |
 
-Not included, by design: the classifier (Sec. 6: AUC, kappa), personal weather stations, NYS Mesonet data and camera
-images, and the scatter plots.
+Not included, by design: the classifier (Sec. 6: AUC, kappa) and the scatter plots of Fig 13.
+
+## Data used in the paper but not in this artifact
+
+| Source | Used in the paper for | Why not here | Where to get it |
+|---|---|---|---|
+| NYS Mesonet: precipitation, snow depth, temperature | Figs 7b, 10-12, 14, event ends of Figs 14-15 | licensed data, not redistributable | by request from the NYS Mesonet ([nysmesonet.org](https://www.nysmesonet.org)) |
+| NYS Mesonet camera images | Fig 10a-d | printed in the paper with permission (© NYS Mesonet, University at Albany); not redistributable | NYS Mesonet ([nysmesonet.org](https://www.nysmesonet.org)); the notebook marks the frame times |
+| Weather Underground PWS after 2024-07 | Figs 10, 12, PWS analysis (appendix) | Weather Underground terms | the repository's fetcher `src/fetch_data/weather_underground` (own WU API key needed) |
+| Weather Underground PWS 2023-10 to 2024-07 | Fig 11 | *included*, from the PWS record above | |
 
 ## Differences from the paper
 
@@ -83,7 +104,7 @@ images, and the scatter plots.
   `data/`. The camera frames (a)-(d) are not included; their times are marked. At marker (c) the data
   show two links still attenuated (2-3 dB) and the third (69.1 GHz, 3.3 km) back within 1 dB, while the paper's text
   says "the top three". *Open: paper wording.*
-- **A3, Fig 11.** Precipitation, temperature and snow depth from ASOS / GHCN only (no Mesonet, no PWS); the lower
+- **A3, Fig 11.** Precipitation and temperature from ASOS and PWS, snow depth from GHCN (no Mesonet); the lower
   V-band shows one trace (the paper's second trace is an OpenMesh v1 link with no data in v2.0.0 for these dates);
   the precipitation-type shading is derived hourly from METAR. The notebook lists every difference under the figure.
   The paper's hand-set shading starts the Jan mixed phase at 10:00 ET, but METAR reports freezing rain and ice pellets
@@ -129,15 +150,21 @@ This is a gap in the export, not a selection decision, and a later version of th
 Source: NYC Mesh network-management data, the same network and units as the record. License: CC BY 4.0, as the record's
 link data.
 
+- **A6, Fig 14a.** The paper's five links come from the network's raw archive; three are airFiber 60 LR radios missing
+  from 2.0.0. The notebook picks the five upper V-band paths of the record with the deepest fade (about 4-5 dB over
+  2 h, against about 10 dB in the paper); the persistence after the snow holds.
+- **A7, Fig 15.** Events and ends from ASOS / METAR instead of the paper's 30-min labels: upper V-band slopes +1.38
+  dB/km in rain and +0.37 dB/km in snow (paper +1.05 and +0.30), mean rates 4.2 and 1.6 mm/h (paper 4.8 and 2.0).
+
 ## Layout
 
 ```
 README.md                    this file
 01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
-02_openmesh_analysis.ipynb   Sec 3, 5 (A1-A5): OpenMesh record + data/
-common.py                    paths, Zenodo download by DOI (md5 checked), results table
+02_openmesh_analysis.ipynb   Sec 3, 5: the data (D1-D3), the paper (A1-A7), more (A5+, X1-X3)
+common.py                    paths, Zenodo download by DOI (md5 checked; three records), results table
 experiments.py               E1-E4
-openmesh.py                  the OpenMesh reader (via the record's tools/openmesh_tools) and A1-A5
+openmesh.py                  the OpenMesh reader (via the record's tools/openmesh_tools), PWS, D1-D3, A1-A7, X1-X3
 data/                        the three 60 GHz series missing from OpenMesh v2.0.0 (above)
 figures/                     outputs; our run is committed for comparison (figures/executed/ is git-ignored)
 requirements.txt, Dockerfile, run_all.sh

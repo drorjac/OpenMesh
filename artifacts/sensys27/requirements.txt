@@ -12,3 +12,6 @@ nbformat==5.11.1
 nbconvert==7.17.1
 nbclient==0.11.0
 ipykernel==7.4.0
+# used by the OpenMesh record's own tools (rain along the links, rolling medians), notebook 02 section X
+poligrain==0.3.1
+bottleneck==1.6.0

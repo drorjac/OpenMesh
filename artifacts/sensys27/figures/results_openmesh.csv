@@ -21,6 +21,8 @@ A3,jan: min relative RSS sub6 354/2,-4.0,,,dB,info
 A3,jan: upper V-band min during dry snow (paper: minimal),-1.2,>= -3,,dB,pass
 A3,jan: upper V-band min during mixed spans,-13.0,,,dB,info
 A3,"jan: ASOS peak (5 stations, 10-min)",2.13,,,mm/h,info
+A3,jan: ASOS total in the window,8.3,,,mm,info
+A3,jan: PWS total in the window (median of 35 stations),0.0,,,mm,info
 A3,jan: ASOS mean T range,-6.1 to -0.6,,,°C,info
 A3,feb: min relative RSS V-high 173/4,-21.1,,,dB,info
 A3,feb: min relative RSS V-high 19/2,-22.0,,,dB,info
@@ -32,6 +34,8 @@ A3,feb: min relative RSS sub6 354/2,-4.5,,,dB,info
 A3,feb: upper V-band min during wet snow (paper: 10 to over 20),-22.0,<= -10,,dB,pass
 A3,feb: upper V-band min during mixed spans,-2.3,,,dB,info
 A3,"feb: ASOS peak (5 stations, 10-min)",3.96,,,mm/h,info
+A3,feb: ASOS total in the window,17.0,,,mm,info
+A3,feb: PWS total in the window (median of 36 stations),9.5,,,mm,info
 A3,feb: ASOS mean T range,0.3 to 5.1,,,°C,info
 A4,rain: ~66 GHz min relative RSS,-19.5,-19.5,0.25,dB,pass
 A4,rain: ~66 GHz time of min (ET),2026-03-05 23:15,2026-03-05 23:15,,,pass
@@ -41,13 +45,9 @@ A4,snow: ~66 GHz min relative RSS,-16.5,-16.5,0.25,dB,pass
 A4,snow: ~66 GHz time of min (ET),2025-12-14 07:45,2025-12-14 07:45,,,pass
 A4,snow: 5.6 GHz min relative RSS,-4.05,-4.05,0.25,dB,pass
 A4,snow: ASOS peak (30-min mean),1.78,1.78,0.5,mm/h,pass
-A4,events with both radios (scan),89,,,,info
-A4,"median ~66 GHz drop, rain events (n=79)",-15.3,,,dB,info
-A4,"median 5.6 GHz drop, rain events (n=79)",-2.1,,,dB,info
-A4,"median ~66 GHz drop, snow events (n=8)",-8.45,,,dB,info
-A4,"median 5.6 GHz drop, snow events (n=8)",-3.0,,,dB,info
-A4,"median ~66 GHz drop, mixed events (n=2)",-18.9,,,dB,info
-A4,"median 5.6 GHz drop, mixed events (n=2)",-4.55,,,dB,info
+A6,"links recovering > 3 h after the snow ends (paper: hours, most links)",3,>= 3,,,pass
+A6,links not recovered by the end of the window (paper: the bottom link),2,,,,info
+A6,air temperature max during the window (paper: below freezing),-2.7,,,°C,info
 A5,(b) rain: A at +0 h,0.5,,,dB,info
 A5,(b) rain: A at +0.5 h (paper < 1 dB),0.5,,,dB,info
 A5,(b) rain: A at +2 h,1.0,,,dB,info
@@ -76,3 +76,45 @@ A5,(c) snow share > rain share at +0 h,yes,yes,,,pass
 A5,(c) snow share > rain share at +3 h,yes,yes,,,pass
 A5,(c) snow share > rain share at +6 h,yes,yes,,,pass
 A5,(c) snow share > rain share at +12 h,yes,yes,,,pass
+A7,"upper V-band, rain, during: slope (paper +1.05)",1.38,,,dB/km,info
+A7,"upper V-band, rain, during: median attenuation (n=58)",3.07,,,dB,info
+A7,"sub-6 GHz, rain, during: slope",0.04,,,dB/km,info
+A7,"sub-6 GHz, rain, during: median attenuation (n=677)",0.71,,,dB,info
+A7,"upper V-band, rain, after: slope",0.02,,,dB/km,info
+A7,"upper V-band, rain, after: median attenuation (n=58)",0.74,,,dB,info
+A7,"sub-6 GHz, rain, after: slope",0.02,,,dB/km,info
+A7,"sub-6 GHz, rain, after: median attenuation (n=677)",0.2,,,dB,info
+A7,"upper V-band, snow, during: slope (paper +0.30)",0.37,,,dB/km,info
+A7,"upper V-band, snow, during: median attenuation (n=35)",3.18,,,dB,info
+A7,"sub-6 GHz, snow, during: slope",0.01,,,dB/km,info
+A7,"sub-6 GHz, snow, during: median attenuation (n=663)",1.18,,,dB,info
+A7,"upper V-band, snow, after: slope",-0.01,,,dB/km,info
+A7,"upper V-band, snow, after: median attenuation (n=35)",2.86,,,dB,info
+A7,"sub-6 GHz, snow, after: slope",0.03,,,dB/km,info
+A7,"sub-6 GHz, snow, after: median attenuation (n=663)",0.86,,,dB,info
+A7,"mean ASOS rate in the >= 1 mm/h intervals, rain (paper 4.8)",4.2,,,mm/h,info
+A7,"mean ASOS rate in the >= 1 mm/h intervals, snow (paper 2.0)",1.6,,,mm/h,info
+A7,upper V-band slope during: rain > snow,yes,yes,,,pass
+A7,after the event: slopes flatter than upper V-band in rain,yes,yes,,,pass
+A5+,rain: median recovery time (2430 faded link-events),1.2,,,h,info
+A5+,rain: % recovered within 1 h,49.3,,,%,info
+A5+,rain: % not recovered within 12 h,15.6,,,%,info
+A5+,wet snow: median recovery time (178 faded link-events),3.6,,,h,info
+A5+,wet snow: % recovered within 1 h,25.8,,,%,info
+A5+,wet snow: % not recovered within 12 h,16.3,,,%,info
+A5+,dry snow: median recovery time (41 faded link-events),8.7,,,h,info
+A5+,dry snow: % recovered within 1 h,12.2,,,%,info
+A5+,dry snow: % not recovered within 12 h,43.9,,,%,info
+A5+,median recovery: dry snow > wet snow > rain,yes,,,,info
+A4,events with both radios (scan),89,,,,info
+A4,"median ~66 GHz drop, rain events (n=79)",-15.3,,,dB,info
+A4,"median 5.6 GHz drop, rain events (n=79)",-2.1,,,dB,info
+A4,"median ~66 GHz drop, snow events (n=8)",-8.45,,,dB,info
+A4,"median 5.6 GHz drop, snow events (n=8)",-3.0,,,dB,info
+A4,"median ~66 GHz drop, mixed events (n=2)",-18.9,,,dB,info
+A4,"median 5.6 GHz drop, mixed events (n=2)",-4.55,,,dB,info
+X2,2023-11-22 (rain): links / ASOS day total,1.11,,,,info
+X2,2023-12-18 (rain): links / ASOS day total,1.14,,,,info
+X2,2024-03-10 (rain): links / ASOS day total,0.94,,,,info
+X2,2024-03-23 (rain): links / ASOS day total,0.77,,,,info
+X2,2024-02-13 (snow): links / ASOS day total,2.61,,,,info

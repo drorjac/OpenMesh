@@ -2,9 +2,10 @@
 
     fetch("openmesh")   # -> <cache>/openmesh-2.0.0   OpenMesh v2.0.0 (NYC Mesh links + weather), 606 MB
     fetch("cosmos")     # -> <cache>/COSMOS_Dataset   COSMOS testbed experiments under snow, 28 MB
+    fetch("pws")        # -> <cache>/PWS_NYC_WU       Weather Underground PWS, NYC, 2023-10 to 2024-07, 15 MB
 
-Cache folder: $SENSYS27_CACHE, else ./cache/ (git-ignored). Have the zip already? Set OPENMESH_ZIP / COSMOS_ZIP to it
-(md5-checked, unpacked, not downloaded). Unpacked already? Set OPENMESH_DATA / COSMOS_DATA to the folder (used as is).
+Cache folder: $SENSYS27_CACHE, else ./cache/ (git-ignored). Have the zip already? Set OPENMESH_ZIP / COSMOS_ZIP / PWS_ZIP to it
+(md5-checked, unpacked, not downloaded). Unpacked already? Set OPENMESH_DATA / COSMOS_DATA / PWS_DATA to the folder (used as is).
 A record not yet published (draft) is read with ZENODO_TOKEN.
 
 check() records one reproduced number next to the paper's value: pass (within the tolerance), DIFF (outside it) or
@@ -40,6 +41,10 @@ RECORDS = {
         title="COSMOS testbed links under snowfall and snow accretion", doi="10.5281/zenodo.24318736",
         file="COSMOS_Snow_Data.zip", md5="bb7377ce3497343d35d3d32ee434351d", size=27_909_420,
         folder="COSMOS_Dataset", probe="Datasets/sub6_control.csv", env_zip="COSMOS_ZIP", env_dir="COSMOS_DATA"),
+    "pws": dict(
+        title="OpenMesh PWS (Weather Underground, NYC, 2023-10 to 2024-07)", doi="10.5281/zenodo.17508286",
+        file="PWS_NYC_WU.zip", md5="d5fd0f147c643d92daaadaa30402ce74", size=14_721_759, folder="PWS_NYC_WU",
+        probe="pws_wu_os.nc", env_zip="PWS_ZIP", env_dir="PWS_DATA", flat=True),
 }
 
 
@@ -161,7 +166,7 @@ def fetch(key):
         for m in names:                                   # no absolute paths or '..' in the archive
             if m.startswith("/") or ".." in Path(m).parts:
                 raise RuntimeError(f"unsafe path in {r['file']}: {m}")
-        zf.extractall(cache, members=names)
+        zf.extractall(d if r.get("flat") else cache, members=names)   # flat zips go in their own folder
     (d / ".md5_ok").write_text(r["md5"] + "\n")
     return d
 
