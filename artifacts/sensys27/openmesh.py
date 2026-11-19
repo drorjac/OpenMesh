@@ -129,25 +129,18 @@ def ghcn(start=None, end=None):
     return g
 
 
-_PWS = {}
+PWS_CSV = DATA / "pws_fig11_2024.csv"
+PWS_META = DATA / "pws_metadata.csv"
 
 
 def pws(start, end, var="rainfall_amount"):
-    """Weather Underground PWS of the PWS record (Zenodo 10.5281/zenodo.17508286, 37 stations, 2023-10-29 to
-    2024-07-01, 5-min, UTC): one column per station. rainfall_amount is mm per 5 min; temperature deg C.
-    The record covers only the first winter, so only Fig 11 (Jan and Feb 2024) uses it."""
-    import xarray as xr
-    import netCDF4
-    if "path" not in _PWS:
-        _PWS["path"] = fetch("pws") / "pws_wu_os.nc"
-        with netCDF4.Dataset(_PWS["path"]) as nc_:
-            _PWS["ids"] = list(nc_.groups)
-    cols = {}
-    for sid in _PWS["ids"]:
-        g = xr.open_dataset(_PWS["path"], group=sid)
-        cols[sid] = g[var].squeeze().sel(time=slice(pd.Timestamp(start), pd.Timestamp(end))).to_series()
-        g.close()
-    return pd.DataFrame(cols)
+    """Weather Underground PWS for the two Fig 11 events (data/pws_fig11_2024.csv, 37 stations, 5-min, UTC), one
+    column per station. rainfall_amount: mm per 5 min; temperature: deg C. Extract of the OpenMesh PWS record
+    (Zenodo 10.5281/zenodo.17508286, CC BY-NC 4.0, 2023-10 to 2024-07)."""
+    col = {"rainfall_amount": "rainfall_mm", "temperature": "temperature_c"}[var]
+    d = pd.read_csv(PWS_CSV, parse_dates=["time_utc"])
+    d = d[(d.time_utc >= pd.Timestamp(start)) & (d.time_utc <= pd.Timestamp(end))]
+    return d.pivot_table(index="time_utc", columns="station", values=col, aggfunc="first")
 
 
 def wet_bulb(t, rh):
@@ -332,7 +325,8 @@ MISSING = [
     "(15-min means, so its 10-min median is that 15-min series)",
     "NYS Mesonet precipitation, temperature and snow depth (the paper's snow depth is Mesonet's): not in the record; snow "
     "depth here is the GHCN daily value of the NWS stations (one value per day)",
-    "PWS: drawn from the separate PWS record (Zenodo 10.5281/zenodo.17508286, median of the stations); T_w stays "
+    "PWS: from data/pws_fig11_2024.csv (extract of the PWS record, Zenodo 10.5281/zenodo.17508286; median of the "
+    "stations); T_w stays "
     "ASOS only (the paper averages ASOS, Mesonet and PWS)",
     "METAR shading: the paper's spans were set by hand from the METAR reports; here they are derived hourly from the "
     "present-weather codes of NYC, LGA and JFK (one station reporting precipitation is enough), so edges differ by up to ~2 h",
@@ -398,7 +392,7 @@ def mb_data(ev):
     g = ghcn(a, b)
     g = g[g.network == "NWS first-order"].groupby("day_end_utc").snow_depth_mm.mean() / 10.0     # cm
     g.index = to_et(pd.Series(0, index=g.index)).index
-    # PWS (Weather Underground, PWS record): median over the stations of the 30-min rate, and of the temperature.
+    # PWS (Weather Underground, data/pws_fig11_2024.csv): median over the stations of the 30-min rate, and of the temperature.
     # The median damps the spikes of single unheated gauges; 2024 is inside the record (to 2024-07-01).
     pr = pws(a, b, "rainfall_amount")
     PP = to_et((pr.resample("30min").sum(min_count=3) * 2).median(axis=1))
@@ -1254,8 +1248,7 @@ def network_overview():
     table. Saves figures/d1_network_map and d1_link_features_{1,2}. Uses the record's openmesh_tools.plots."""
     from openmesh_tools import io as oio, plots
     lm = oio.link_meta()
-    pmeta = fetch("pws") / "pws_metadata.csv"
-    _capture(plots.network_map, "d1_network_map", lm, pws_metadata=str(pmeta))
+    _capture(plots.network_map, "d1_network_map", lm, pws_metadata=str(PWS_META))
     _capture(plots.link_features, "d1_link_features", lm, fontsize=11)
     return plots.network_table(lm)
 

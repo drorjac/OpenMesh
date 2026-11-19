@@ -1,9 +1,9 @@
 # Artifact: Opportunistic Urban Snowfall Sensing from Wireless Mesh Network Measurements (SenSys '27)
 
 Code that rebuilds the paper's controlled-experiment results (Sec. 4) and its NYC Mesh link results (Sec. 3 and 5)
-from three public Zenodo records, and adds more analyses of the same data. All are downloaded by DOI on the first run
+from two public Zenodo records, and adds more analyses of the same data. Both are downloaded by DOI on the first run
 and checked against a pinned md5;
-no dataset file is stored in this repository except the three short series of `data/` (1.3 MB, below).
+no dataset file is stored in this repository except the small files of `data/` (2.8 MB, below).
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
 Badges sought: Artifacts Available, Artifacts Functional.
@@ -11,7 +11,6 @@ Badges sought: Artifacts Available, Artifacts Functional.
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
 | OpenMesh v2.0.0 (NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools`) | [10.5281/zenodo.23283445](https://doi.org/10.5281/zenodo.23283445) | `openmesh-2.0.0.zip` | 606 MB | both notebooks |
-| OpenMesh PWS (Weather Underground, 37 stations, 2023-10 to 2024-07; CC BY-NC 4.0) | [10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286) | `PWS_NYC_WU.zip` | 15 MB | `02_openmesh_analysis` (map, Fig 11) |
 | COSMOS testbed links under snowfall and snow accretion | [10.5281/zenodo.24318736](https://doi.org/10.5281/zenodo.24318736) | `COSMOS_Snow_Data.zip` | 28 MB | `01_experiments` |
 
 ## Run
@@ -33,13 +32,13 @@ Figures (PNG and PDF) and the results tables go to `figures/`; the executed note
 `figures/` in the repository holds the outputs of our own run, so a run can be compared with them file by file.
 
 **Data options.** Cache folder: `cache/` (git-ignored), or `$SENSYS27_CACHE`. Already have a zip? Set `OPENMESH_ZIP` /
-`PWS_ZIP` / `COSMOS_ZIP` to its path (md5-checked and unpacked, not downloaded). Already unpacked? Set `OPENMESH_DATA` /
-`PWS_DATA` / `COSMOS_DATA` to the folder. Until the COSMOS record is published, set `ZENODO_TOKEN` to a token that can read the draft.
+`COSMOS_ZIP` to its path (md5-checked and unpacked, not downloaded). Already unpacked? Set `OPENMESH_DATA` /
+`COSMOS_DATA` to the folder. Until the COSMOS record is published, set `ZENODO_TOKEN` to a token that can read the draft.
 
 **Run time** (laptop, Apple M-series, records cached): `01_experiments` 10 s, `02_openmesh_analysis` 8 min (A7 reads
-every link for every event, about 3 min). First run: plus the download (about 650 MB) and about 20 s for the md5
+every link for every event, about 3 min). First run: plus the download (about 635 MB) and about 20 s for the md5
 checks and unpacking.
-**Disk:** 650 MB of zips plus 800 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB.
+**Disk:** 635 MB of zips plus 630 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB.
 **Memory:** under 3 GB. **Network:** the map's basemap tiles are fetched only if `contextily` is installed (optional).
 
 ## What each item reproduces
@@ -64,7 +63,7 @@ The notebook has three parts: the data (D), the paper's results (A), more with t
 
 | Item | Paper | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
-| D1 | Sec 3, Fig 3 | the paths by band, the ASOS gauges and the PWS stations; link counts and lengths per band (the record's `openmesh_tools.plots`) | `d1_network_map`, `d1_link_features_*` |
+| D1 | Sec 3, Fig 3 | the paths by band, the ASOS gauges and the PWS stations (`data/pws_metadata.csv`); link counts and lengths per band (the record's `openmesh_tools.plots`) | `d1_network_map`, `d1_link_features_*` |
 | D2 | Sec 3, Fig 4 | three winters at JFK (GHCN), the ASOS events by type, the ten radar days; per-winter table | `d2_weather_overview` |
 | D3 | Sec 3 | the record's sampling over time (1-min to Apr 2025, then the polling interval) | `d3_sampling` |
 | A1 | Abstract, Sec 3, Table 2 | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
@@ -88,7 +87,7 @@ Not included, by design: the classifier (Sec. 6: AUC, kappa) and the scatter plo
 | NYS Mesonet: precipitation, snow depth, temperature | Figs 7b, 10-12, 14, event ends of Figs 14-15 | licensed data, not redistributable | by request from the NYS Mesonet ([nysmesonet.org](https://www.nysmesonet.org)) |
 | NYS Mesonet camera images | Fig 10a-d | printed in the paper with permission (© NYS Mesonet, University at Albany); not redistributable | NYS Mesonet ([nysmesonet.org](https://www.nysmesonet.org)); the notebook marks the frame times |
 | Weather Underground PWS after 2024-07 | Figs 10, 12, PWS analysis (appendix) | Weather Underground terms | the repository's fetcher `src/fetch_data/weather_underground` (own WU API key needed) |
-| Weather Underground PWS 2023-10 to 2024-07 | Fig 11 | *included*, from the PWS record above | |
+| Weather Underground PWS 2023-10 to 2024-07 | Fig 11 | *included* for the two Fig 11 events (`data/pws_fig11_2024.csv`) | the full period: the OpenMesh PWS record, [10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286) |
 
 ## Differences from the paper
 
@@ -117,7 +116,14 @@ Not included, by design: the classifier (Sec. 6: AUC, kappa) and the scatter plo
   `openmesh.py` (section A5). The sublinks kept (57 vs. 68) and the shares therefore differ a little; the ordering the
   paper reports holds.
 
-## Data missing from OpenMesh v2.0.0 (`data/`)
+## The files in `data/`
+
+**PWS for Fig 11.** `pws_fig11_2024.csv`: the Weather Underground stations (rain in mm per 5 min, temperature) for the
+two Fig 11 events (15-17 Jan and 12-14 Feb 2024, UTC), and `pws_metadata.csv` (station list, also drawn on the map in
+D1). Extract of the OpenMesh PWS record ([10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286)); license
+CC BY-NC 4.0, data from Weather Underground.
+
+### 60 GHz series missing from OpenMesh v2.0.0
 
 The figures need three 60 GHz series that OpenMesh v2.0.0 does not hold. They are kept here in the record's units,
 with times in UTC, and are marked *additional* wherever they are used.
@@ -162,10 +168,10 @@ link data.
 README.md                    this file
 01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
 02_openmesh_analysis.ipynb   Sec 3, 5: the data (D1-D3), the paper (A1-A7), more (A5+, X1-X3)
-common.py                    paths, Zenodo download by DOI (md5 checked; three records), results table
+common.py                    paths, Zenodo download by DOI (md5 checked), results table
 experiments.py               E1-E4
 openmesh.py                  the OpenMesh reader (via the record's tools/openmesh_tools), PWS, D1-D3, A1-A7, X1-X3
-data/                        the three 60 GHz series missing from OpenMesh v2.0.0 (above)
+data/                        the 60 GHz series missing from OpenMesh v2.0.0, and the PWS of the Fig 11 events
 figures/                     outputs; our run is committed for comparison (figures/executed/ is git-ignored)
 requirements.txt, Dockerfile, run_all.sh
 cache/                       downloaded records (git-ignored)
