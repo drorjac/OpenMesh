@@ -74,7 +74,8 @@ images, and the scatter plots.
 - **E2, Fig 7a statistics.** The sample counts, the normal-day mean, the post-storm offset and the pre-storm range
   match. The variances (normal day 1.22 vs. 0.63 dB², storm 4.28 vs. 4.54 dB²), the two 1-99 % ranges (5.54 vs. 6.0,
   9.25 vs. 9.5 dB), the storm mean (-62.81 vs. -62.94 dBm) and the KS statistic (0.182 vs. 0.17) computed from the
-  published CSV files differ slightly (rows marked `DIFF`). *Open: to be settled with the experiment team.*
+  published CSV files differ slightly (rows marked `DIFF`). *Open: the code behind the paper's values is not in the
+  record; Kevin Hermstein will settle it in his PR.*
 - **E2, Fig 7b.** The paper's snowfall rate comes from NYS Mesonet snow depth (not public). The notebook draws the
   ASOS precipitation rate (liquid equivalent) and the METAR type from the OpenMesh record instead; the storm phases
   use the two instants that reproduce the paper's sample counts.
@@ -145,6 +146,7 @@ cache/                       downloaded records (git-ignored)
 
 ## Credits and license
 
-Analysis code and the COSMOS testbed data: Kevin Hermstein (COSMOS experiments; `experiments.py` follows the record's
-`load_dataset.ipynb`). OpenMesh record and the link analysis: the OpenMesh authors. Code: MIT (`LICENSE` at the
+COSMOS testbed experiments and data: Kevin Hermstein. `experiments.py` is a first version that follows the record's
+`load_dataset.ipynb` (file reading and plot layout); Kevin will review it or replace it with his own analysis code in
+a pull request, together with the Fig 7a statistics.
 repository root). Data in `data/`: NYC Mesh link data, CC BY 4.0, as the OpenMesh record.

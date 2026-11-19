@@ -1,5 +1,8 @@
 """Sec 4, controlled experiments in the COSMOS testbed, from the COSMOS record (Zenodo, by DOI).
 
+First version, following the record's load_dataset.ipynb (file reading, plot layout); to be reviewed or replaced by
+the experiment team's pull request, which also settles the Fig 7a statistics (README, "Differences from the paper").
+
     E1  Fig 5b   sub-6 GHz, Sandbox-1: RSS vs distance, clear vs snow-covered radome     Datasets/sub6_control.csv
     E2  Fig 7    5.87 GHz, NYC, storm of 22-23 Feb 2026: RSS by storm phase + a normal day
                                                      Datasets/COSMOS_sub6_storm_02-22-2026.csv, ..._baseline_04-06-2026.csv
