@@ -7,8 +7,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 SENSYS27_CACHE=/cache MPLBACKEND=Agg
 WORKDIR /artifact
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY sensys27/ sensys27/
+COPY *.py *.ipynb run_all.sh ./
 COPY data/ data/
-COPY notebooks/ notebooks/
-COPY run_all.sh .
 CMD ["bash", "run_all.sh"]

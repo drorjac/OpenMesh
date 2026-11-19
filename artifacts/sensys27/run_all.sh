@@ -12,7 +12,7 @@ for nb in ${NBS[@]}; do
   echo "== ${nb}"
   start=$(date +%s)
   python -m nbconvert --to notebook --execute --ExecutePreprocessor.timeout=3600 \
-    --output-dir figures/executed "notebooks/${nb}.ipynb"
+    --output-dir figures/executed "${nb}.ipynb"
   echo "== ${nb}: $(( $(date +%s) - start )) s"
 done
 python - <<'EOF'

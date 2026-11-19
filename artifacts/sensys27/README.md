@@ -2,7 +2,7 @@
 
 Code that rebuilds the paper's controlled-experiment results (Sec. 4) and its NYC Mesh link results (Sec. 3 and 5)
 from two public Zenodo records. Both are downloaded by DOI on the first run and checked against a pinned md5;
-no dataset file is stored in this repository except the three short series of `data/additional/` (1.3 MB, below).
+no dataset file is stored in this repository except the three short series of `data/` (1.3 MB, below).
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
 Badges sought: Artifacts Available, Artifacts Functional.
@@ -15,9 +15,9 @@ Badges sought: Artifacts Available, Artifacts Functional.
 ## Run
 
 ```bash
-cd paper/sensys27
+cd artifacts/sensys27
 pip install -r requirements.txt          # Python 3.11
-./run_all.sh                             # both notebooks, headless; or open notebooks/ in Jupyter and run all cells
+./run_all.sh                             # both notebooks, headless; or open them in Jupyter and run all cells
 ```
 
 With Docker:
@@ -45,7 +45,7 @@ Every number is printed next to the paper's value and tolerance and written to `
 `figures/results_openmesh.csv`, with a status: `pass` (within the tolerance), `DIFF` (outside it, explained below) or
 `info` (no paper value, or a qualitative statement of the paper).
 
-### `notebooks/01_experiments.ipynb`: controlled experiments (Sec. 4), module `sensys27/cosmos.py`
+### `01_experiments.ipynb`: controlled experiments (Sec. 4), code in `experiments.py`
 
 | Item | Paper | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Every number is printed next to the paper's value and tolerance and written to `
 | E3 | Fig 8a, 8c: 28 GHz PAAM, snow / water in a bin | light snow 0.125 dB, light water 5.5 dB (±0.01); heavy snow and heavy water >= 10 dB | `fig08_paam_28ghz` |
 | E4 | Fig 9b: 60 GHz Terragraph, snow accretion | loss from measurement 0 to 17: 4.87 dB (Node 1 Tx), 7.35 dB (Node 2 Tx) (±0.01) | `fig09b_terragraph_60ghz` |
 
-### `notebooks/02_openmesh_analysis.ipynb`: NYC Mesh links (Sec. 3 and 5), modules `sensys27/a*.py`
+### `02_openmesh_analysis.ipynb`: NYC Mesh links (Sec. 3 and 5), code in `openmesh.py`
 
 | Item | Paper | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
@@ -79,7 +79,7 @@ images, and the scatter plots.
   ASOS precipitation rate (liquid equivalent) and the METAR type from the OpenMesh record instead; the storm phases
   use the two instants that reproduce the paper's sample counts.
 - **A2, Fig 10e.** Two of the five links (64.8 GHz 2.9 km, 68.0 GHz 1.4 km) are not in OpenMesh v2.0.0 and come from
-  `data/additional/`. The camera frames (a)-(d) are not included; their times are marked. At marker (c) the data
+  `data/`. The camera frames (a)-(d) are not included; their times are marked. At marker (c) the data
   show two links still attenuated (2-3 dB) and the third (69.1 GHz, 3.3 km) back within 1 dB, while the paper's text
   says "the top three". *Open: paper wording.*
 - **A3, Fig 11.** Precipitation, temperature and snow depth from ASOS / GHCN only (no Mesonet, no PWS); the lower
@@ -92,38 +92,59 @@ images, and the scatter plots.
 - **A4, Fig 12.** Precipitation is ASOS only. The link curves and their minima are the paper's (all checks pass).
 - **A5, Fig 14.** The paper times the event ends with NYS Mesonet gauges and labels events with its classifier
   pipeline; here events, types and ends come from ASOS and METAR only, with the rules written out in
-  `sensys27/a5_accretion.py`. The sublinks kept (57 vs. 68) and the shares therefore differ a little; the ordering the
+  `openmesh.py` (section A5). The sublinks kept (57 vs. 68) and the shares therefore differ a little; the ordering the
   paper reports holds.
 
-## Data missing from OpenMesh v2.0.0 (provided in `data/additional/`)
+## Data missing from OpenMesh v2.0.0 (`data/`)
 
-All three are airFiber 60 LR radios. These radios report their 60 GHz level in separate fields that the export
-behind the record does not hold, so none of the 19 such paths in the network reached 2.0.0. The details are in
-[`data/additional/README.md`](data/additional/README.md). The figures need three of these series, taken from the same
-network's 60 GHz level field:
+The figures need three 60 GHz series that OpenMesh v2.0.0 does not hold. They are kept here in the record's units,
+with times in UTC, and are marked *additional* wherever they are used.
 
-| File | Content | Used by |
-|---|---|---|
-| `cml173_vband_65880.csv`, `cml173_vband_meta.csv` | the 65.88 GHz radio of the dual-band path cml 173 (1.86 km), 15-min means, Oct 2023 to Apr 2026; merged as cml 173 `sublink_4` (direction B) | A3, A4 |
-| `storm_2026-02_vband.csv`, `storm_2026-02_vband_meta.csv` | two 60 GHz paths absent from 2.0.0 (A1: 64.8 GHz 2.9 km; A2: 68.0 GHz 1.4 km), the network's 6-min level, 21-24 Feb 2026 | A2 |
+| File | Series | Period | Used by |
+|---|---|---|---|
+| `cml173_vband_65880.csv` + `_meta.csv` | 65.88 GHz radio of the dual-band path cml 173 (CCNY to Sugar Hill, 1.86 km), received at CCNY (direction B); 15-min mean level (dBm) and sample count | 2023-10-29 to 2026-04-30 | A3, A4 |
+| `storm_2026-02_vband.csv` + `_meta.csv` | A1: 64.8 GHz, 2.9 km; A2: 68.0 GHz, 1.4 km (Brooklyn); the network's 6-min level (dBm) | 2026-02-21 to 24 | A2 |
 
-A1 counts the record as published (58 upper V-band sublinks, as in the paper).
+The `_meta.csv` files give coordinates, frequency, length, polarization and direction in the layout of the record's
+`links_metadata.csv`.
+
+**Why the record lacks them.** All three are Ubiquiti airFiber 60 LR radios.
+- The record was built from a network-management export with four level fields per radio: `rsl`, `rsl_remote`,
+  `rsl_max` and `rsl_remote_max`. Most radios (the Wave family, LBE, airFiber 60 XR) report their link level there.
+- The airFiber 60 LR reports its 60 GHz level in separate fields (`rsl_60g`, `rsl_60g_remote`) and uses `rsl` for its
+  5 GHz backup. The export did not hold those fields, so no airFiber 60 LR radio reached the build.
+- The network has 19 such paths; 14 of them have 60 GHz data.
+- cml 173 is in 2.0.0 only because the same path also carries a 5.56 GHz radio; its 60 GHz slots are empty.
+
+This is a gap in the export, not a selection decision, and a later version of the record is planned to add these radios.
+
+**How they are merged.**
+- **cml 173:** read as `sublink_4`, the slot 2.0.0 uses for direction B of a path's second radio. Its other
+  direction is empty from Sep 2025 and is not included. The source samples about every minute, except about every hour
+  from Aug 2024 to Aug 2025, hence the 15-min means.
+- **A1, A2:** these paths are not in 2.0.0 at all, so they keep their own ids.
+- **Counts:** A1 counts the record as published, without these series (58 upper V-band sublinks, as in the paper).
+
+Source: NYC Mesh network-management data, the same network and units as the record. License: CC BY 4.0, as the record's
+link data.
 
 ## Layout
 
 ```
-README.md, requirements.txt, Dockerfile, run_all.sh
-notebooks/01_experiments.ipynb        Sec 4 (E1-E4)
-notebooks/02_openmesh_analysis.ipynb  Sec 3, 5 (A1-A5)
-sensys27/   zenodo.py (DOI download, md5), cosmos.py (E1-E4), load.py (OpenMesh reader + additional series),
-            a1_dataset.py, a2_storm.py, a3_multiband.py, a4_dualband.py, a5_accretion.py, results.py
-data/additional/   the three series above
-figures/           outputs (our run is committed for comparison); figures/executed/ is git-ignored
-cache/             downloaded records (git-ignored)
+README.md                    this file
+01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
+02_openmesh_analysis.ipynb   Sec 3, 5 (A1-A5): OpenMesh record + data/
+common.py                    paths, Zenodo download by DOI (md5 checked), results table
+experiments.py               E1-E4
+openmesh.py                  the OpenMesh reader (via the record's tools/openmesh_tools) and A1-A5
+data/                        the three 60 GHz series missing from OpenMesh v2.0.0 (above)
+figures/                     outputs; our run is committed for comparison (figures/executed/ is git-ignored)
+requirements.txt, Dockerfile, run_all.sh
+cache/                       downloaded records (git-ignored)
 ```
 
 ## Credits and license
 
-Analysis code and the COSMOS testbed data: Kevin Hermstein (COSMOS experiments, `cosmos.py` follows the record's
+Analysis code and the COSMOS testbed data: Kevin Hermstein (COSMOS experiments; `experiments.py` follows the record's
 `load_dataset.ipynb`). OpenMesh record and the link analysis: the OpenMesh authors. Code: MIT (`LICENSE` at the
-repository root). Data in `data/additional/`: NYC Mesh link data, CC BY 4.0, as the OpenMesh record.
+repository root). Data in `data/`: NYC Mesh link data, CC BY 4.0, as the OpenMesh record.

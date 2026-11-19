@@ -1,17 +1,18 @@
-"""Fetch a Zenodo record by DOI, check its md5 and unpack it into the cache folder.
+"""Shared by both notebooks: paths, the Zenodo download (by DOI, md5 checked) and the results table.
 
-The artifact reads two records; nothing of either is ever written into the repository.
+    fetch("openmesh")   # -> <cache>/openmesh-2.0.0   OpenMesh v2.0.0 (NYC Mesh links + weather), 606 MB
+    fetch("cosmos")     # -> <cache>/COSMOS_Dataset   COSMOS testbed experiments under snow, 28 MB
 
-    zenodo.fetch("openmesh")   # -> <cache>/openmesh-2.0.0   OpenMesh v2.0.0 (NYC Mesh links + weather), 606 MB
-    zenodo.fetch("cosmos")     # -> <cache>/COSMOS_Dataset   COSMOS testbed experiments under snow, 28 MB
+Cache folder: $SENSYS27_CACHE, else ./cache/ (git-ignored). Have the zip already? Set OPENMESH_ZIP / COSMOS_ZIP to it
+(md5-checked, unpacked, not downloaded). Unpacked already? Set OPENMESH_DATA / COSMOS_DATA to the folder (used as is).
+A record not yet published (draft) is read with ZENODO_TOKEN.
 
-Cache folder: $SENSYS27_CACHE, else paper/sensys27/cache/ (git-ignored).
-Have the zip already? Set OPENMESH_ZIP / COSMOS_ZIP to its path: it is md5-checked and unpacked, not downloaded.
-Unpacked already? Set OPENMESH_DATA / COSMOS_DATA to the folder: used as is (not re-checked).
-Record still a draft (not yet published)? Set ZENODO_TOKEN to a token that can read it.
+check() records one reproduced number next to the paper's value: pass (within the tolerance), DIFF (outside it) or
+info (no paper value, or a qualitative statement); save() writes figures/results_<notebook>.csv.
 """
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -20,7 +21,13 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import ROOT
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent             # artifacts/sensys27/
+FIG = ROOT / "figures"                             # every figure and results table goes here
+DATA = ROOT / "data"                               # the 60 GHz series missing from OpenMesh v2.0.0 (README)
+
+# ------------------------------------------------------------------------------------------- Zenodo download
 
 UA = {"User-Agent": "sensys27-artifact/1.0"}
 
@@ -157,3 +164,45 @@ def fetch(key):
         zf.extractall(cache, members=names)
     (d / ".md5_ok").write_text(r["md5"] + "\n")
     return d
+
+
+# ------------------------------------------------------------------------------------------- results table
+
+ROWS = []
+
+
+def check(item, name, value, paper=None, tol=None, unit=""):
+    """Record one result. tol=0 or None means exact; paper=None means informational;
+    paper=(">=", x) or ("<=", x) checks a bound (the paper states "at least" / "at most")."""
+    if paper is None:
+        status = "info"
+    elif isinstance(paper, tuple):
+        op, x = paper
+        status = "pass" if (value >= x if op == ">=" else value <= x) else "DIFF"
+        paper = f"{op} {x:g}"
+    elif isinstance(paper, str) or isinstance(value, str):
+        status = "pass" if str(value) == str(paper) else "DIFF"
+    else:
+        status = "pass" if math.isfinite(value) and abs(value - paper) <= (tol or 0) + 1e-9 else "DIFF"
+    ROWS[:] = [r for r in ROWS if (r["item"], r["name"]) != (item, name)]     # a re-run replaces the row
+    ROWS.append(dict(item=item, name=name, value=value, paper=paper, tolerance=tol, unit=unit, status=status))
+    fmt = lambda v: "" if v is None else (f"{v:g}" if isinstance(v, float) else str(v))
+    tol_s = "" if paper is None else ("bound" if str(paper)[:1] in "<>" else "exact" if not tol else f"±{tol:g}")
+    print(f"{item:4s} {name:50s} {fmt(value):>12s} {unit:5s} paper {fmt(paper):>12s} {tol_s:7s} {status}")
+
+
+def table(item=None):
+    df = pd.DataFrame(ROWS)
+    return df if item is None or df.empty else df[df["item"] == item]
+
+
+def save(name):
+    """Write figures/results_<name>.csv and print the count per status."""
+    FIG.mkdir(exist_ok=True)
+    df = table()
+    path = FIG / f"results_{name}.csv"
+    df.to_csv(path, index=False)
+    n = df.status.value_counts().to_dict()
+    print(f"{path.relative_to(FIG.parent)}: {len(df)} rows, {n.get('pass', 0)} pass, {n.get('DIFF', 0)} differ, "
+          f"{n.get('info', 0)} info")
+    return df
