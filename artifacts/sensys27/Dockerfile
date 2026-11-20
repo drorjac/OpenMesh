@@ -1,4 +1,5 @@
 # Runs the whole artifact headless. Both Zenodo records are downloaded by DOI into /cache on the first run.
+#   (give the Docker engine 8 GB of memory: Docker Desktop, Settings > Resources; colima start --memory 8)
 #   docker build -t sensys27-artifact .
 #   docker run --rm -v "$PWD/figures:/artifact/figures" -v sensys27-cache:/cache sensys27-artifact
 # While the COSMOS record is still a draft, add  -e ZENODO_TOKEN=<token that can read it>

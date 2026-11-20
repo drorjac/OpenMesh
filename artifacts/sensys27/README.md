@@ -29,6 +29,9 @@ docker build -t sensys27-artifact .
 docker run --rm -v "$PWD/figures:/artifact/figures" -v sensys27-cache:/cache sensys27-artifact
 ```
 
+The Docker engine needs 8 GB of memory (below); with less, the notebook kernel is stopped and the run ends with
+"Kernel died".
+
 Figures (PNG and PDF) and the results tables go to `figures/`, and the executed notebooks to `figures/executed/`. The
 folder is created by the run and is not part of the repository. To check a run, compare `figures/results_*.csv` with
 the expected values and tolerances in the tables below.
@@ -45,7 +48,7 @@ the expected values and tolerances in the tables below.
 |---|---|
 | Run time | `01_experiments` 10 s; `02_openmesh_analysis` about 3 min; `03_methods` about 2.5 min. The first run adds the download (about 650 MB) and about 20 s for the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
-| Memory | under 3 GB |
+| Memory | about 5 GB at the peak (`02_openmesh_analysis`). With Docker, give the engine 8 GB: Docker Desktop, Settings > Resources; Colima, `colima start --memory 8` |
 | Network | only for the downloads; the map's basemap tiles are fetched only if `contextily` is installed (optional) |
 
 ## What each item reproduces

@@ -34,9 +34,30 @@ def sublinks(availability=True):
     m["lat"] = (m.site_0_lat + m.site_1_lat) / 2
     m["lon"] = (m.site_0_lon + m.site_1_lon) / 2
     if availability:
-        a = oio.link_meta(availability=True).set_index("cml_id").availability
-        m["path_availability"] = m.cml_id.astype(str).map(a)
+        m["path_availability"] = m.cml_id.astype(str).map(path_availability())
     return m
+
+
+_AVAIL = {}
+
+
+def path_availability():
+    """Share of the record's time stamps with any signal value on the path, per cml_id: the record's
+    link_meta(availability=True), computed 8 paths at a time (the file's chunks) so that it needs about 0.3 GB instead
+    of reading the whole signal arrays at once (about 8 GB). Same values; cached after the first call (about 1 min)."""
+    if "a" not in _AVAIL:
+        from openmesh_tools import io as oio
+        ds = om_.om.open_links()
+        out = {}
+        for i in range(0, ds.sizes["cml_id"], 8):
+            part = ds.isel(cml_id=slice(i, i + 8))
+            has = None
+            for v in oio.SIGNALS:
+                x = part[v].notnull().any("sublink_id")
+                has = x if has is None else has | x
+            out.update(zip(part.cml_id.values.astype(str), has.mean("time").values))
+        _AVAIL["a"] = pd.Series(out, name="availability")
+    return _AVAIL["a"]
 
 
 def coverage(meta, start, end):
