@@ -1,7 +1,7 @@
 """Sec 4, controlled experiments in the COSMOS testbed, from the COSMOS record (Zenodo, by DOI).
 
 First version, following the record's load_dataset.ipynb (file reading, plot layout); to be reviewed or replaced by
-the experiment team's pull request, which also settles the Fig 7a statistics (README, "Differences from the paper").
+the experiment team's pull request.
 
     E1  Fig 5b   sub-6 GHz, Sandbox-1: RSS vs distance, clear vs snow-covered radome     Datasets/sub6_control.csv
     E2  Fig 7    5.87 GHz, NYC, storm of 22-23 Feb 2026: RSS by storm phase + a normal day
@@ -83,8 +83,8 @@ def e1_sub6_sandbox():
 # takes both from NYS Mesonet snow depth). These two instants reproduce the paper's sample counts exactly.
 STORM = ("2026-02-22 16:00:00", "2026-02-23 21:00:00")      # UTC
 PAPER_E2 = dict(n_pre=480, n_storm=3473, n_post=179, n_base=1921,
-                base_mean=-62.2, base_var=0.63, base_range=6.0, storm_mean=-62.94, storm_var=4.54, storm_range=9.5,
-                pre_range=2.7, post_minus_base=-2.6, ks=0.17)
+                base_mean=-62.25, base_var=1.22, base_range=5.5, storm_mean=-62.81, storm_var=4.28, storm_range=9.3,
+                pre_range=2.6, post_minus_base=-2.6, ks=0.18)        # camera-ready text, Sec 4 (Fig 7a)
 
 
 def e2_phases():

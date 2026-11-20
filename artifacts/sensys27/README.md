@@ -56,7 +56,7 @@ the expected values and tolerances in the tables below.
 Every number is printed next to the paper's value and tolerance, and written to `figures/results_experiments.csv` and
 `figures/results_openmesh.csv` with one of three statuses:
 - `pass`: within the tolerance;
-- `DIFF`: outside it (explained under "Differences from the paper");
+- `DIFF`: outside it;
 - `info`: no paper value, or a qualitative statement of the paper.
 
 ### `01_experiments.ipynb`: controlled experiments (Sec. 4), code in `experiments.py`
@@ -64,8 +64,8 @@ Every number is printed next to the paper's value and tolerance, and written to 
 | Item | Topic (paper) | Expected (paper value, tolerance) | Output |
 |---|---|---|---|
 | E1 | Snow on a sub-6 GHz radome (Fig 5b) | mean attenuation 1.6 dB (±0.05), max 2.5 dB (exact), lower RSS at all 6 distances | `sub6_radome_snow` |
-| E2 | A sub-6 GHz link through a snowstorm (Fig 7a) | samples 480 / 3473 / 179 / 1921 (exact); normal-day mean -62.2 dBm (±0.05); post-storm mean 2.6 dB below the normal day (±0.05); pre-storm 1-99 % range 2.7 dB (±0.1); KS p < 1e-4 | `sub6_snowstorm_cdf` |
-| E2 | the same storm, time series (Fig 7b substitute, see below) | RSS with ASOS rate and METAR type | `sub6_snowstorm_timeseries` |
+| E2 | A sub-6 GHz link through a snowstorm (Fig 7a) | samples 480 / 3473 / 179 / 1921 (exact); normal day mean -62.25 dBm, variance 1.22 dB², 1-99 % range 5.5 dB; storm -62.81 dBm, 4.28 dB², 9.3 dB; pre-storm range 2.6 dB; post-storm mean 2.6 dB below the normal day (means and variances ±0.05, ranges ±0.1); KS statistic 0.18 (±0.005), p < 1e-4 | `sub6_snowstorm_cdf` |
+| E2 | the same storm, time series (Fig 7b, with the ASOS rate in place of the NYS Mesonet snowfall rate) | RSS with ASOS rate and METAR type | `sub6_snowstorm_timeseries` |
 | E3 | 28 GHz behind snow and water (Fig 8a, c) | light snow 0.125 dB, light water 5.5 dB (±0.01); heavy snow and heavy water >= 10 dB | `ka28_snow_and_water` |
 | E4 | 60 GHz snow accretion (Fig 9b) | loss from measurement 0 to 17: 4.87 dB (Node 1 Tx), 7.35 dB (Node 2 Tx) (±0.01) | `v60_snow_accretion` |
 
@@ -132,47 +132,6 @@ Not included, by design: the classifier (Sec. 6: AUC, kappa) and the scatter plo
 Where the paper needed Mesonet only to pick times, the artifact keeps those times rather than the data. That covers
 the end shifts of Fig 14b (in `openmesh.py`) and the selected intervals of Fig 15 (`data/paper_fig15_*.csv`).
 
-## Differences from the paper
-
-The figures are computed from OpenMesh v2.0.0. The paper's analyses read an earlier build of the same network data:
-from 2025 on, matched sublinks hold the same values (99-100 %), but in early 2024 the earlier build combined the 1-min
-fields differently. Small differences in the numbers come from this.
-
-- **E2, Fig 7a statistics.** These match: the sample counts, the normal-day mean, the post-storm offset and the
-  pre-storm range. These differ slightly (rows marked `DIFF`), computed from the published CSV files:
-
-  | | From the CSV files | Paper |
-  |---|---|---|
-  | Normal-day variance | 1.22 dB² | 0.63 dB² |
-  | Storm variance | 4.28 dB² | 4.54 dB² |
-  | Normal-day 1-99 % range | 5.54 dB | 6.0 dB |
-  | Storm 1-99 % range | 9.25 dB | 9.5 dB |
-  | Storm mean | -62.81 dBm | -62.94 dBm |
-  | KS statistic | 0.182 | 0.17 |
-
-  *Open: the code behind the paper's values is not in the record; Kevin Hermstein will settle it in his PR.*
-- **E2, Fig 7b.** The paper's snowfall rate comes from NYS Mesonet snow depth, which is not public. The notebook draws
-  the ASOS precipitation rate (liquid equivalent) and the METAR type instead. The storm phases use the two instants
-  that reproduce the paper's sample counts.
-- **A2, Fig 10e.** The camera frames are not included. At marker (c) the data show two links still attenuated
-  (2-3 dB), and the third (69.1 GHz, 3.3 km) back within 1 dB about an hour earlier, while the paper's text says
-  "the top three". *Open: paper wording.*
-- **A3, Fig 11.** No Mesonet lines; snow depth comes from GHCN, and T / T_w average ASOS and PWS. The
-  shading follows the paper's METAR rule (Sec 3) and differs from the submitted figure, whose spans run about 1 h
-  late: Jan mixed phase 08:50-15:30 ET (paper 10:00-16:40), Feb snow from 02:30 ET (paper 03:40). The V-band fades
-  start at 08:44 ET, at the start of the mixed phase, and stay within 1 dB during the dry snow before it, so
-  "minimal attenuation in cold dry snow" holds.
-- **A4, Fig 12.** No Mesonet or PWS lines. The link curves and their minima are the paper's.
-- **A5, Fig 14a.** T and T_w come from ASOS (the paper's from Mesonet). The traces, fades and recoveries are the
-  paper's.
-- **A6, Fig 14b/c.** Panel (b) is the paper's link and events.
-  - Panel (c) uses 56 K/V sublinks against the paper's 68: some of the paper's links are not in v2.0.0.
-  - All twelve shares are within 3 points of the paper.
-  - The rain recovery is checked as A <= 1 dB, since the data are in 1-dB steps.
-- **A7, Fig 15.** 15 of 16 numbers are within tolerance. The upper V-band slope after snow is -0.25 dB/km against
-  the paper's +0.02. It rests on 18 sublinks against 23, because five of the paper's links have no usable data in
-  v2.0.0 for those storms. The mean loss after snow matches (1.45 vs. 1.44 dB).
-
 ## The files in `data/`
 
 | File | Content | Used by |
@@ -220,7 +179,7 @@ cache/                       downloaded records (git-ignored)
 
 COSMOS testbed experiments and data: Kevin Hermstein. `experiments.py` is a first version that follows the record's
 `load_dataset.ipynb` (file reading and plot layout). Kevin will review it or replace it with his own analysis code in
-a pull request, together with the Fig 7a statistics.
+a pull request.
 
 Code: MIT (`LICENSE` at the repository root). Link data in `data/`: NYC Mesh, CC BY 4.0, as the OpenMesh record. PWS in
 `data/`: Weather Underground via the OpenMesh PWS record, CC BY-NC 4.0.
