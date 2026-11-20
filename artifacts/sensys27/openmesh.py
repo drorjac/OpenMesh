@@ -260,7 +260,7 @@ def snowstorm_links(links=None, win=STORM_WIN, snow=STORM_SNOW, marks=STORM_MARK
         axp.axvspan(t, t + pd.Timedelta("1h"), color="#d4e8fb", lw=0, zorder=0)
     axp.plot(rate.index, rate.values, color="0.3", lw=1.2)
     axp.set_ylabel("ASOS\nmm/h"); axp.grid(alpha=.4)
-    axp.set_title(f"{len(links)} links through the snowstorm of {x0:%-d %b %Y} (blue: METAR snow hours)", loc="left",
+    axp.set_title(f"{len(links)} links through the snowstorm of {pd.Timestamp(snow[0]):%-d}-{pd.Timestamp(snow[1]):%-d %b %Y} (blue: METAR snow hours)", loc="left",
                   fontsize=10)
     ax.axvspan(pd.Timestamp(snow[0]), pd.Timestamp(snow[1]), color="#eaf3fd", lw=0, zorder=0)
     rows = []
@@ -328,19 +328,21 @@ _MULTIBAND_LINKS = {("V-high", 1): ("v1", "22", "sublink_1", "65.9 GHz, 1.9 km")
               ("K", 1): ("v2", "35", "sublink_2", "24.2 GHz, 1.4 km"), ("K", 0): ("v2", "36", "sublink_2", "24.2 GHz, 1.5 km"),
               ("sub6", 1): ("v2", "173", "sublink_2", "5.6 GHz, 1.9 km"),
               ("sub6", 0): ("v2", "354", "sublink_2", "5.3 GHz, 3.0 km")}
+# paper_spans: the shading, by the paper's own rule (Sec 3): 10-min steps, latest KLGA and KJFK METAR report
+# within 70 min, snow > mixed > rain > dry, times in ET. The submitted paper's shading was copied by hand from an
+# older figure and runs about 1 h late; these are the spans the rule gives.
 MULTIBAND_EVENTS = {
     "jan": dict(title="(a) cold, dry snow, 15-17 Jan 2024", win=("2024-01-15 15:00", "2024-01-17 02:00"),
-                paper_spans=[("2024-01-15 21:50", "2024-01-16 01:00", "snow"), ("2024-01-16 02:00", "2024-01-16 10:00", "snow"),
-                             ("2024-01-16 10:00", "2024-01-16 16:40", "mixed"), ("2024-01-16 16:40", "2024-01-16 18:20", "snow")],
+                paper_spans=[("2024-01-15 20:00", "2024-01-16 08:50", "snow"), ("2024-01-16 08:50", "2024-01-16 15:30", "mixed"),
+                             ("2024-01-16 15:30", "2024-01-16 17:20", "snow")],
                 markers=[("2024-01-15 20:13", "Precip. onset"), ("2024-01-16 08:44", "RSS drop"),
                          ("2024-01-16 18:10", "Precip. ends")],
                 links={**_MULTIBAND_LINKS, ("V-low", 1): ("v1", "16", "sublink_1", "62.6 GHz, 770 m"),
                        ("V-low", 0): ("v2", "32", "sublink_2", "60.5 GHz, 1.1 km")},
                 p_lim=(0, 2.35), t_lim=(-8.6, 1.0)),
     "feb": dict(title="(b) near-0 °C wet / mixed, 12-14 Feb 2024", win=("2024-02-12 20:00", "2024-02-14 01:00"),
-                paper_spans=[("2024-02-13 01:20", "2024-02-13 02:00", "rain"), ("2024-02-13 02:20", "2024-02-13 02:40", "mixed"),
-                             ("2024-02-13 02:40", "2024-02-13 03:10", "rain"), ("2024-02-13 03:10", "2024-02-13 03:40", "mixed"),
-                             ("2024-02-13 03:40", "2024-02-13 13:50", "snow")],
+                paper_spans=[("2024-02-12 23:50", "2024-02-13 01:30", "mixed"), ("2024-02-13 01:30", "2024-02-13 02:00", "rain"),
+                             ("2024-02-13 02:00", "2024-02-13 02:30", "mixed"), ("2024-02-13 02:30", "2024-02-13 13:00", "snow")],
                 markers=[("2024-02-13 01:29", "RSS drop, precip. onset"), ("2024-02-13 13:59", "Precip. ends")],
                 links={**_MULTIBAND_LINKS, ("V-low", 1): ("v1", "5", "sublink_1", "60.5 GHz, 230 m"),
                        ("V-low", 0): ("v1", "7", "sublink_1", "58.3 GHz, 230 m")},
@@ -511,8 +513,8 @@ def multiband_draw(ev, fig, x0f, w, left=True, E=None):
         src, cml, sub, _ = E["links"][(b, i)]
         check("A3", f"{ev}: min relative RSS {b} {src} {cml}/{sub[-1]}", round(float(r.min()), 1), unit="dB")
     # the paper (abstract, Sec 5.2): V-band fades of 10 to over 20 dB in wet / mixed snow, minimal in cold dry snow.
-    # Checked per precipitation type with the METAR-derived spans (d["spans"], ET). The paper's hand-set spans start
-    # the Jan mixed phase at 10:00 ET; METAR reports freezing rain and ice pellets from 13:10 UTC = 08:10 ET.
+    # Checked per precipitation type with the METAR-derived spans (d["spans"], ET). The shading (paper_spans) starts
+    # the Jan mixed phase at 08:50 ET; the first single METAR report of mixed precipitation (JFK) is 13:10 UTC = 08:10 ET.
     # Dry snow = the snow before the first mixed span (the snow after it falls on antennas still wet).
     vh = [r for (b, i), r in traces.items() if b == "V-high"]
     sp_all = [(a, b, k) for a, b, k in d["spans"] if b > t0 and a < t1]
@@ -1272,14 +1274,14 @@ def cold_snow_recovery(links=None, win=COLD_SNOW_WIN, snow=COLD_SNOW_INTERVAL, p
         ax.axhline(-OFF * i, color="0.6", lw=0.6, ls=(0, (3, 2)))
         br = y.index.to_series().diff() > pd.Timedelta("15min")
         yy = pd.concat([y, pd.Series(np.nan, index=y.index[br.values] - pd.Timedelta("1min"))]).sort_index()
-        ax.plot(yy.index, yy.values - 10 * i, color=COLORS[i % len(COLORS)], lw=0.9)
+        ax.plot(yy.index, yy.values - OFF * i, color=COLORS[i % len(COLORS)], lw=0.9)
         ax.text(x1 - pd.Timedelta("1h"), -OFF * i - 0.6, lab + (" (additional)" if src == "additional" else ""),
                 fontsize=8, ha="right", va="top", color=COLORS[i % len(COLORS)], path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
         sm = r.rolling("1h", center=True).mean().loc[s1:x1]
         ok = sm[sm >= -0.5]
         rec = ok.index[0] if len(ok) else pd.NaT
         if pd.notna(rec):
-            ax.plot(rec, float(ok.iloc[0]) - 10 * i, marker="D", color="#d62728", ms=6, zorder=5)
+            ax.plot(rec, float(ok.iloc[0]) - OFF * i, marker="D", color="#d62728", ms=6, zorder=5)
         rows.append(dict(link=lab, source=src if src == "additional" else f"cml {lid} {sub}",
                          fade_db=round(float(r.loc[s0:s1].rolling("2h").median().min()), 1),
                          recovery=rec, recovery_h_after_end=round((rec - s1) / pd.Timedelta("1h"), 1)

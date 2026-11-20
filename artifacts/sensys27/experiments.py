@@ -107,7 +107,7 @@ def e2_cdf():
     col = dict(pre="tab:blue", storm="tab:orange", post="tab:green", baseline="k")
     for k, x in ph.items():
         ax.ecdf(x, color=col[k], lw=2, label={"pre": "pre-storm", "post": "post-storm", "baseline": "normal day"}.get(k, k))
-    ax.set_xlabel("RSS (dB)"); ax.set_ylabel("CDF"); ax.grid(alpha=.4); ax.legend(loc="upper left")
+    ax.set_xlabel("RSS (dBm)"); ax.set_ylabel("CDF"); ax.grid(alpha=.4); ax.legend(loc="upper left")
     ax.set_title("E2 (Fig 7a): 5.87 GHz, COSMOS NYC", loc="left", fontsize=10)
     for k in ("pre", "storm", "post", "baseline"):
         check("E2", f"samples, {k}", int(len(ph[k])), P[f"n_{'base' if k == 'baseline' else k}"], 0)

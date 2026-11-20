@@ -6,7 +6,7 @@ data. Every record is downloaded by DOI on the first run and checked against a p
 this repository are the small files of `data/` (about 3 MB, described below).
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
-Badges sought: Artifacts Available, Artifacts Functional.
+Badges sought: Artifacts Available, Artifacts Functional, Results Reproduced.
 
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
@@ -154,10 +154,11 @@ fields differently. Small differences in the numbers come from this.
 - **A2, Fig 10e.** The camera frames are not included. At marker (c) the data show two links still attenuated
   (2-3 dB), and the third (69.1 GHz, 3.3 km) back within 1 dB about an hour earlier, while the paper's text says
   "the top three". *Open: paper wording.*
-- **A3, Fig 11.** No Mesonet lines; snow depth comes from GHCN, and T / T_w average ASOS and PWS. The paper's
-  hand-set shading starts the Jan mixed phase at 10:00 ET, but METAR reports freezing rain and ice pellets from
-  08:10 ET. The V-band fades start after 08:40 ET, in the mixed phase, and stay within 1 dB during the dry snow
-  before it. So "minimal attenuation in cold dry snow" holds, but the shading edge is about 2 h late.
+- **A3, Fig 11.** No Mesonet lines; snow depth comes from GHCN, and T / T_w average ASOS and PWS. The
+  shading follows the paper's METAR rule (Sec 3) and differs from the submitted figure, whose spans run about 1 h
+  late: Jan mixed phase 08:50-15:30 ET (paper 10:00-16:40), Feb snow from 02:30 ET (paper 03:40). The V-band fades
+  start at 08:44 ET, at the start of the mixed phase, and stay within 1 dB during the dry snow before it, so
+  "minimal attenuation in cold dry snow" holds.
 - **A4, Fig 12.** No Mesonet or PWS lines. The link curves and their minima are the paper's.
 - **A5, Fig 14a.** T and T_w come from ASOS (the paper's from Mesonet). The traces, fades and recoveries are the
   paper's.
