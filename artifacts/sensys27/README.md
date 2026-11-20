@@ -46,7 +46,7 @@ the expected values and tolerances in the tables below.
 
 | | |
 |---|---|
-| Run time | `01_experiments` 10 s; `02_openmesh_analysis` about 3 min; `03_methods` about 2.5 min. The first run adds the download (about 650 MB) and about 20 s for the md5 checks and unpacking. |
+| Run time | natively `01_experiments` 20 s, `02_openmesh_analysis` 4-6 min, `03_methods` 4-5 min. In Docker (4 CPUs, 8 GB): build 2 min, run 11 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
 | Memory | about 5 GB at the peak (`02_openmesh_analysis`). With Docker, give the engine 8 GB: Docker Desktop, Settings > Resources; Colima, `colima start --memory 8` |
 | Network | only for the downloads; the map's basemap tiles are fetched only if `contextily` is installed (optional) |
@@ -78,7 +78,7 @@ and what each does to the post-event (antenna) loss; rain from attenuation with 
 power law (pycomlink), against gauges and radar on a rain day and a wet-snow day; and precipitation detection over
 a winter, by precipitation type. It uses the OpenSense packages
 [pycomlink](https://github.com/pycomlink/pycomlink) and [poligrain](https://github.com/OpenSenseAction/poligrain).
-Run time about 2.5 min.
+Run time 4-5 min.
 
 ### `02_openmesh_analysis.ipynb`: NYC Mesh links (Sec. 3 and 5), code in `openmesh.py`
 
