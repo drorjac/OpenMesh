@@ -136,7 +136,7 @@ the end shifts of Fig 14b (in `openmesh.py`) and the selected intervals of Fig 1
 
 | File | Content | Used by |
 |---|---|---|
-| `cml173_vband_65880.csv` + `_meta.csv` | 65.88 GHz radio of the dual-band path cml 173 (CCNY to Sugar Hill, 1.86 km), received at CCNY; 15-min mean level (dBm), 2023-10-29 to 2026-04-30; read as cml 173 `sublink_4` | A4 (Fig 12), A3 choice |
+| `cml173_vband_65880.csv` + `_meta.csv` | 65.88 GHz radio of the dual-band path cml 173 (CCNY to Sugar Hill, 1.86 km), received at Sugar Hill; 15-min mean level (dBm), 2023-10-29 to 2026-04-30; read as cml 173 `sublink_3` | A4 (Fig 12), A3 choice |
 | `storm_2026-02_vband.csv` + `_meta.csv` | A1: 64.8 GHz, 2.9 km; A2: 68.0 GHz, 1.4 km; 6-min level (dBm), 21-24 Feb 2026 | A2 (Fig 10e) |
 | `coldsnow_2026-01_vband.csv` + `_meta.csv` | B1-B4: 67.0 GHz 2.1 km, 67.0 GHz 1.6 km, 65.9 GHz 2.8 km, 65.9 GHz 2.2 km; 6-min level (dBm), 24-27 Jan 2026 | A5 (Fig 14a) |
 | `pws_fig11_2024.csv`, `pws_metadata.csv` | Weather Underground stations (rain rate and amount, temperature, humidity) for the two Fig 11 events, and the station list. Extract of the OpenMesh PWS record (CC BY-NC 4.0, data from Weather Underground) | A3 (Fig 11), D1 |

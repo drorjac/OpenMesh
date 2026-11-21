@@ -33,9 +33,9 @@ om = None                                  # openmesh_tools, set by setup()
 
 # cml 173 (CCNY <-> Sugar Hill, 1855.8 m) is dual-band in the network, but 2.0.0 holds only its 5.56 GHz radio
 # (sublink_1 = A: CCNY -> Sugar Hill, sublink_2 = B: Sugar Hill -> CCNY). Its 65.88 GHz radio comes from
-# data/. It is received at CCNY from Sugar Hill (direction B), so it takes sublink_4, the slot 2.0.0 uses
-# for direction B of a path's second radio (sublink_3 is A on every dual path of the record).
-VBAND = ("173", "sublink_4")
+# data/. It is received at Sugar Hill from CCNY (direction A), so it takes sublink_3, the slot the record uses
+# for direction A of a path's second radio (as OpenMesh 2.1, where the same series is cml 173 sublink_3).
+VBAND = ("173", "sublink_3")
 VBAND_CSV = DATA / "cml173_vband_65880.csv"
 VBAND_META = DATA / "cml173_vband_meta.csv"
 
@@ -78,7 +78,7 @@ def vband(start=None, end=None):
 
 def level(cml_id, sublink, start=None, end=None):
     """One sublink's level (dBm, UTC): the record's rsl where present (1-min era, to 2025-04-21), else rsl_avg
-    (the network's polling interval afterwards). For (173, sublink_4) the additional 15-min series."""
+    (the network's polling interval afterwards). For (173, sublink_3) the additional 15-min series."""
     if (str(cml_id), sublink) == VBAND:
         return vband(start, end)                        # merge point of the additional series (data)
     x = _need().links([str(cml_id)], start, end, variables=("rsl", "rsl_avg"), sublinks=[sublink])
@@ -582,7 +582,8 @@ def dry_vs_wet_snow(events=None, name="dry_vs_wet_snow_four_bands"):
 COLS = dict(c="#5dabe2", v="#9e3637", asos="#6e6e6e")      # as the paper: 5.6 GHz, ~66 GHz, ASOS
 DB_CML = "173"
 # 5.6 GHz direction per event: the record's sublink whose values equal the internal main_1to0 (rain) / main_0to1
-# (snow) series used for the paper (checked value by value: 100 % equal). sublink_1 = A (CCNY -> Sugar Hill).
+# (snow) series used for the paper (checked value by value: 100 % equal). sublink_1 = A (CCNY -> Sugar Hill), the
+# direction of the ~66 GHz series; so the snow panel shows one direction, the rain panel the two opposite directions.
 DB_EV = {
     "rain": dict(x0="2026-03-03 03:25", x1="2026-03-06 21:00", c_sub="sublink_2", ref_c=-63.63, ref_v=-44.0,
                  ticks=["2026-03-04", "2026-03-05", "2026-03-06"], fmt="%b %-d", minor=12,
@@ -598,7 +599,7 @@ BOTH = ("2023-10-29", "2026-04-30 23:59")     # the period both radios cover (th
 
 def _l15(cml, sub, a, b):
     s = level(cml, sub, a, b)
-    return s if sub == "sublink_4" else s.resample("15min").mean()   # the additional series is already 15-min
+    return s if (str(cml), sub) == VBAND else s.resample("15min").mean()   # the additional series is already 15-min
 
 
 def db_data(ev):
@@ -701,7 +702,8 @@ def two_frequencies_events(wet=0.2, merge="3h", min_total=4.0, min_cover=0.6, pr
     An event: 30-min ASOS mean rate (NYC, LGA, JFK) >= `wet` mm/h, wet spells less than `merge` apart joined,
     total >= `min_total` mm. Kept when both radios report in >= `min_cover` of its hours and in the `pre` window.
     Drop = min over [onset, end + post] of the 15-min level minus the median of the `pre` hours before onset.
-    5.6 GHz is sublink_2, the same direction as the ~66 GHz radio (Sugar Hill -> CCNY).
+    5.6 GHz is sublink_2 (received at CCNY), as in the paper's rain panel; the ~66 GHz series is the other direction
+    (received at Sugar Hill).
     Phase: share of rain / snow / mix+ice among the precipitating ASOS present-weather minutes (>= 60 % names it).
     """
     a, b = BOTH
