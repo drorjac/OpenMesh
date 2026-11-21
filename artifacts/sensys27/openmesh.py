@@ -1,4 +1,4 @@
-"""NYC Mesh link analysis (paper Sec. 3 and 5) from the OpenMesh v2.0.0 record, for 02_openmesh_analysis.ipynb.
+"""NYC Mesh link analysis (paper Sec. 3 and 5) from the OpenMesh v2.1.0 record, for 02_openmesh_analysis.ipynb.
 
     setup()               fetch the record by DOI (md5 checked) and import its reader, tools/openmesh_tools
     dataset_numbers()     A1  abstract, Sec 3, Table 2
@@ -7,7 +7,7 @@
     two_frequencies(), two_frequencies_events(), two_frequencies_gallery()   A4  Fig 12, the dual-band path, and every event both radios saw
     post_event()               A6  Fig 14 (b, c), post-event attenuation
 
-The three 60 GHz series the record lacks are read from data/ (see README, "Data missing from OpenMesh v2.0.0").
+The few series the record lacks or holds only in part are read from data/ (README, "The files in data/").
 """
 import colorsys
 import sys
@@ -26,18 +26,23 @@ from common import DATA, FIG, check, fetch
 
 
 
-# ---- Reader: the OpenMesh v2.0.0 record through its own package, plus the series it lacks --------------------------
+# ---- Reader: the OpenMesh v2.1.0 record through its own package, plus two series it holds only in part -----------
 
 TZ = "America/New_York"
 om = None                                  # openmesh_tools, set by setup()
 
-# cml 173 (CCNY <-> Sugar Hill, 1855.8 m) is dual-band in the network, but 2.0.0 holds only its 5.56 GHz radio
-# (sublink_1 = A: CCNY -> Sugar Hill, sublink_2 = B: Sugar Hill -> CCNY). Its 65.88 GHz radio comes from
-# data/. It is received at Sugar Hill from CCNY (direction A), so it takes sublink_3, the slot the record uses
-# for direction A of a path's second radio (as OpenMesh 2.1, where the same series is cml 173 sublink_3).
+# cml 173 (CCNY <-> Sugar Hill, 1855.8 m), 65.88 GHz radio received at Sugar Hill = the record's cml 173 sublink_3.
+# The record keeps fewer minutes of it than the 15-min series the paper used (data/, 67 % of its 15-min means
+# identical to the record's, the rest from more minutes); Fig 12 reads that series, as the paper.
 VBAND = ("173", "sublink_3")
 VBAND_CSV = DATA / "cml173_vband_65880.csv"
-VBAND_META = DATA / "cml173_vband_meta.csv"
+
+# cml 381 sublink_1 (5916 -> its station 155, 66.96 GHz, 1821.9 m) starts in the record on 2024-04-03. Before that,
+# the access point's own series (OpenMesh 2.0.0 cml 18 sublink_1, which 2.1 drops because an access point's own series
+# is not one path) fills it: of the access point's four paths it matches this one best (where both exist, 69 % of
+# 148 k minutes within 1 dB, median -1 dB, r = 0.93). A best guess, not a measured assignment (README).
+FILL = {("381", "sublink_1"): (DATA / "cml381_s1_ap_2023-10_2024-04.csv.gz", "2024-04-03")}
+_FILL = {}
 
 
 def setup():
@@ -59,30 +64,59 @@ def _need():
     return om
 
 
-def sublink_meta(with_additional=True):
-    """links_metadata.csv of the record; with_additional adds the cml 173 V-band row (column `additional`)."""
+def sublink_meta(with_additional=False):
+    """links_metadata.csv of the record (every series of the artifact is on one of its sublinks)."""
     m = _need().sublink_meta()
     m["additional"] = False
-    if with_additional:
-        a = pd.read_csv(VBAND_META, dtype={"cml_id": str})
-        a = a[[c for c in m.columns if c in a.columns]].assign(additional=True)
-        m = pd.concat([m, a], ignore_index=True)       # merge point of the additional series (metadata)
     return m
 
 
+def _fill_series(key):
+    if key not in _FILL:
+        f, cut = FILL[key]
+        s = pd.read_csv(f, index_col="time_utc", parse_dates=True)["rsl_dbm"]
+        _FILL[key] = s.loc[:pd.Timestamp(cut) - pd.Timedelta("1min")]
+    return _FILL[key]
+
+
+def fill(x):
+    """Add the FILL series to x (a loaded Dataset with rsl, or the rsl DataArray, any subset of the record) where x
+    has no value: the merge point of data/ into the record. Returns x unchanged when x holds none of the FILL keys."""
+    import xarray as xr
+    da = x["rsl"] if isinstance(x, xr.Dataset) else x
+    out = da
+    for key in FILL:
+        hit = (da.cml_id.astype(str) == key[0]) & (da.sublink_id == key[1])
+        if not bool(hit.any()):
+            continue
+        s = _fill_series(key)
+        t = pd.DatetimeIndex(da.time.values)
+        if t.size == 0 or t[0] > s.index[-1]:
+            continue
+        f = xr.DataArray(s.reindex(t).values.astype(da.dtype), coords={"time": da.time}, dims="time")
+        out = xr.where(hit & out.isnull() & f.notnull(), f, out)
+    out = out.transpose(*da.dims).assign_attrs(da.attrs)
+    if isinstance(x, xr.Dataset):
+        x = x.copy()
+        x["rsl"] = out
+        return x
+    return out
+
+
 def vband(start=None, end=None):
-    """The cml 173 V-band series: 15-min mean level (dBm), UTC index (from data/)."""
+    """The cml 173 V-band series as the paper: 15-min mean level (dBm), UTC index (from data/)."""
     s = pd.read_csv(VBAND_CSV, index_col="time_utc", parse_dates=True)["rsl_dbm"]
     return s.loc[start:end]
 
 
 def level(cml_id, sublink, start=None, end=None):
     """One sublink's level (dBm, UTC): the record's rsl where present (1-min era, to 2025-04-21), else rsl_avg
-    (the network's polling interval afterwards). For (173, sublink_3) the additional 15-min series."""
+    (the network's polling interval afterwards). For (173, sublink_3) the paper's 15-min series; for (381, sublink_1)
+    the record with the FILL series before 2024-04-03."""
     if (str(cml_id), sublink) == VBAND:
-        return vband(start, end)                        # merge point of the additional series (data)
+        return vband(start, end)
     x = _need().links([str(cml_id)], start, end, variables=("rsl", "rsl_avg"), sublinks=[sublink])
-    x = x.isel(cml_id=0, sublink_id=0)
+    x = fill(x).isel(cml_id=0, sublink_id=0)
     s = x.rsl.to_series().combine_first(x.rsl_avg.to_series()).dropna()
     return s[~s.index.duplicated()]
 
@@ -167,7 +201,7 @@ def band(freq_mhz):
 
 
 def dataset_numbers():
-    m = sublink_meta(with_additional=False)           # the record only: the paper counts 2.0.0 as published
+    m = sublink_meta()
     m["band"] = band(m.frequency)
     check("A1", "links (cml_id)", int(m.cml_id.nunique()), PAPER["links"], 0)
     check("A1", "sublinks", int(len(m)), PAPER["sublinks"], 0)
@@ -183,9 +217,7 @@ def dataset_numbers():
                   median_length_m=("length", "median")))
     tab["paper_sublinks"] = [PAPER[b] for b in tab.index]
     dual = m.groupby("cml_id").frequency.apply(lambda f: f.round(-3).nunique() > 1).sum()
-    print(f"\ntime axis {pd.Timestamp(t[0])} to {pd.Timestamp(t[-1])} UTC; {dual} dual-frequency paths in 2.0.0. "
-          "With the cml 173 V-band radio (data/) the upper V-band would hold 59 sublinks; the paper counts "
-          "the record as published (58).")
+    print(f"\ntime axis {pd.Timestamp(t[0])} to {pd.Timestamp(t[-1])} UTC; {dual} dual-frequency paths.")
     return tab.round(2)
 
 
@@ -195,10 +227,10 @@ def dataset_numbers():
 # (a)-(d) are NYS Mesonet camera frames (not public); only their times are marked here.
 # 
 # Links (top to bottom, as the paper):
-#   64.8 GHz 2.9 km   data/ series A1 (not in 2.0.0: airFiber 60 LR, whose 60 GHz level the export lacks)
+#   64.8 GHz 2.9 km   data/ series A1 (the paper's series: both directions of the record's cml 391, mixed; README)
 #   69.1 GHz 3.6 km   record cml 6,  sublink_1
 #   69.1 GHz 3.3 km   record cml 5,  sublink_1
-#   68.0 GHz 1.4 km   data/ series A2 (as A1)
+#   68.0 GHz 1.4 km   record cml 375, sublink_1
 #   68.0 GHz 1.1 km   record cml 17, sublink_1
 # Precipitation: ASOS rate (NYC, LGA, JFK) and the METAR snow hours, from the record.
 
@@ -206,7 +238,7 @@ STORM_LINKS = [  # (source, id, sublink, label, reference dBm)
     ("additional", "A1", None, "64.8 GHz, 2.9 km (additional)", -66.0),
     ("record", "6", "sublink_1", "69.1 GHz, 3.6 km", -61.0),
     ("record", "5", "sublink_1", "69.1 GHz, 3.3 km", -38.0),
-    ("additional", "A2", None, "68.0 GHz, 1.4 km (additional)", -51.0),
+    ("record", "375", "sublink_1", "68.0 GHz, 1.4 km", -51.0),
     ("record", "17", "sublink_1", "68.0 GHz, 1.1 km", -57.0),
 ]
 # marker times, window and shading as the paper's figure script (measured from the original panel; the camera frames
@@ -309,14 +341,15 @@ def snowstorm_links(links=None, win=STORM_WIN, snow=STORM_SNOW, marks=STORM_MARK
 
 # As the paper's figure script (identified by curve matching against the paper's panels):
 #   links    10-min median of the 1-min level, minus its 90th percentile in the window; dark trace at the band offset
-#            (0 / -20 / -40 / -60 dB), light trace 5 dB lower. Six traces from OpenMesh v2.0.0, four from OpenMesh v1
+#            (0 / -20 / -40 / -60 dB), light trace 5 dB lower. Six traces from the record, four from OpenMesh v1
 #            (the ESSD record, 10.5281/zenodo.15287692; byte-identical to the file the paper used): those radios have no
-#            data in 2.0.0 for these dates.
+#            data in OpenMesh 2 for these dates.
 #   weather  ASOS (mean of the 5 stations) and PWS (mean of the stations, data/pws_fig11_2024.csv) rain rate, 10-min mean;
 #            T and T_w (Stull 2011) = mean of the network means. The paper also averages in NYS Mesonet (not public), and
 #            draws Mesonet precipitation and snow depth; here snow depth is the GHCN daily value of the NWS stations.
 #   shading  the paper's precipitation-type spans and event markers (set by hand from the METAR reports).
-# Links (v2 = OpenMesh v2.0.0 cml / sublink; the paper's script used the numbering before the 2026-11-09 renumbering):
+# Links (v2 = OpenMesh 2 cml / sublink, the same in 2.0.0 and 2.1.0; the paper's script used the numbering before the
+# 2026-11-09 renumbering):
 #   upper V  v1 22/1 65.9 GHz 1.9 km (both)       v2 19/2 67.0 GHz 2.8 km
 #   lower V  v1 16/1 62.6 GHz 770 m (Jan)          v2 32/2 60.5 GHz 1.1 km (Jan)
 #            v1 5/1 60.5 GHz 230 m (Feb)           v1 7/1 58.3 GHz 230 m (Feb)
@@ -570,7 +603,7 @@ def dry_vs_wet_snow(events=None, name="dry_vs_wet_snow_four_bands"):
 
 # ---- A4: Fig 12, the dual-band path cml 173 (CCNY <-> Sugar Hill, 1855.8 m), and more dual-band events. ------------
 
-# 5.6 GHz: the record (cml 173, 5.56 GHz). ~66 GHz: data/ (65.88 GHz; missing from 2.0.0).
+# 5.6 GHz: the record (cml 173, 5.56 GHz). ~66 GHz: the paper's 15-min series of cml 173 sublink_3 (data/; see VBAND).
 # Relative RSS = 15-min mean level - constant reference (dBm), as in the paper. Precipitation: mean of the ASOS 1-min
 # rates at NYC (Central Park), LGA and JFK, 30-min mean. The paper's Fig 12 also draws NYS Mesonet and PWS rates;
 # neither is in the record, so they are left out here.
@@ -816,7 +849,8 @@ def two_frequencies_gallery(df, n_rain=4, n_snow=4, pad="6h"):
 #   level    per sublink and step: mean of rsl_avg (rsl where rsl_avg is missing)
 #   baseline median of the dry steps in the 6 h before the event (the paper's Fig 14 run; wet = class steps +- 1 h)
 #   A        baseline - level; a link-event is kept with >= 60 % data during the event and in the first 6 h after
-#   (b)      sublink cml 18 sublink_1 (the paper's key 16.1; 66.96 GHz, 1.30 km): the paper's three events, aligned at
+#   (b)      sublink cml 381 sublink_1 (66.96 GHz, 1.82 km; the paper's key 16.1, OpenMesh 2.0.0 cml 18 at 1.30 km, which
+#            is the access point's own series, see FILL): the paper's three events, aligned at
 #            the paper's event end (the METAR end shifted by the NYS Mesonet end: 0.58, 0.58 and 3.5 h, fixed here)
 #   (c)      K and V sublinks that saw at least one rain and one snow event (90th percentile of A during the event >=
 #            max(2 dB, 3 x the baseline spread)); share of their link-events with A >= that threshold, 1-h mean, 95 %
@@ -828,7 +862,7 @@ _SKIP = ("BL", "DR", "VC")
 SEVERITY = {"dry": 0, "rain": 1, "mixed": 2, "snow": 3}
 TO_SEVERITY = {"dry": "dry", "rain": "rain", "snowmix": "mixed", "other": "mixed", "snow": "snow"}
 POST_EVENT_PRE = "6h"
-POST_EVENT_LINK = ("18", "sublink_1", "66.96 GHz, 1.30 km")
+POST_EVENT_LINK = ("381", "sublink_1", "66.96 GHz, 1.82 km")
 POST_EVENT_EVENTS = {"rain": ("2024-06-30 20:00", 0.5833), "warm snow": ("2024-02-13 04:50", 0.5833),
                "cold snow": ("2024-01-16 01:00", 3.5)}          # start (UTC) and the paper's end shift (h)
 POST_EVENT_PAPER = {"Rain": {0: 12.6, 2: 6.5, 6: 5.3, 12: 3.8}, "Snow": {0: 39.3, 2: 32.0, 6: 13.1, 12: 10.2},
@@ -917,7 +951,7 @@ def kv_levels(min_ghz=20.0):
     ds = om.open_links()
     cols = {}
     for cml, q in m.groupby("cml_id"):
-        x = ds[["rsl", "rsl_avg"]].sel(cml_id=str(cml), time=slice(g[0], g[-1] + STEP)).load()
+        x = fill(ds[["rsl", "rsl_avg"]].sel(cml_id=[str(cml)], time=slice(g[0], g[-1] + STEP)).load()).isel(cml_id=0)
         for sub in q.sublink_id:
             v = x.rsl_avg.sel(sublink_id=sub).fillna(x.rsl.sel(sublink_id=sub)).to_series()
             cols[f"{cml}/{sub}"] = v.resample(STEP).mean().reindex(g)
@@ -1130,7 +1164,7 @@ def post_event(link=POST_EVENT_LINK, events=POST_EVENT_EVENTS, keys=None, classe
             for t in (2, 6, 11.5):
                 check("A6", f"(b) cold snow: A at +{t:g} h (paper 7-9)", round(at(*curves["cold snow"], t), 1),
                       unit="dB")
-        check("A6", "(c) sublinks (paper: 68; some of its links are not in 2.0.0)", len(set(keys or post_event_study()[3])))
+        check("A6", "(c) sublinks (paper: 68)", len(set(keys or post_event_study()[3])))
         for lab, ref in POST_EVENT_PAPER.items():
             for t, v in ref.items():
                 check("A6", f"(c) {lab}: % attenuated at +{t} h", round(100 * float(P[lab]["mean"][np.argmin(np.abs(h - t))]), 1),
@@ -1207,15 +1241,16 @@ def _save(fig, name):
 # ---- A5: Fig 14a, upper V-band links after the cold snow of 25-26 January 2026 ---------------------------------------
 # As the paper's figure script: the five links of the paper's panel (identified by matching the raw network archive),
 # relative RSS = level - 75th percentile of the plotted window, offset by 5 dB; recovery (red diamond) = the first
-# time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB. One link is in OpenMesh
-# v2.0.0 (cml 12); the other four come from data/coldsnow_2026-01_vband.csv (three airFiber 60 LR radios and one Wave
-# Nano path, not in 2.0.0). Precipitation: ASOS mean of the 5 stations; T and T_w from ASOS (the paper: NYS Mesonet).
+# time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB. Three links are in the record
+# (cml 279, 12, 386); two come from data/coldsnow_2026-01_vband.csv (B3, a Wave Nano path not in the record, and B4, the
+# paper's series: both directions of the record's cml 388, mixed). Precipitation: ASOS mean of the 5 stations; T and
+# T_w from ASOS (the paper: NYS Mesonet).
 
 COLD_SNOW_WIN = ("2026-01-24 07:08", "2026-01-27 05:29")        # ET, as the paper
 COLD_SNOW_INTERVAL = ("2026-01-25 07:00", "2026-01-26 02:00")       # ET, the paper's snowy interval
 COLD_SNOW_LINKS = [  # (source, id, sublink, label)
-    ("additional", "B1", None, "67.0 GHz, 2.1 km"), ("record", "12", "sublink_1", "68.0 GHz, 4.4 km"),
-    ("additional", "B2", None, "67.0 GHz, 1.6 km"), ("additional", "B3", None, "65.9 GHz, 2.8 km"),
+    ("record", "279", "sublink_3", "67.0 GHz, 2.1 km"), ("record", "12", "sublink_1", "68.0 GHz, 4.4 km"),
+    ("record", "386", "sublink_1", "67.0 GHz, 1.6 km"), ("additional", "B3", None, "65.9 GHz, 2.8 km"),
     ("additional", "B4", None, "65.9 GHz, 2.2 km")]
 COLD_SNOW_CSV = DATA / "coldsnow_2026-01_vband.csv"
 
@@ -1315,15 +1350,26 @@ def cold_snow_recovery(links=None, win=COLD_SNOW_WIN, snow=COLD_SNOW_INTERVAL, p
 # snow: the first hour after the all-clear end; only for the class of the storm's last labeled interval). The labels,
 # rates and all-clear ends come from NYS Mesonet (not public), so the paper's selected times are kept in
 # data/paper_fig15_parts.csv and data/paper_fig15_steps.csv (times only). Everything else is computed here from
-# OpenMesh v2.0.0: baseline = median of the dry 10-min steps in the 6 h before the storm (>= 3), A = baseline - level,
+# the record: baseline = median of the dry 10-min steps in the 6 h before the storm (>= 3), A = baseline - level,
 # "during" = mean A over the selected steps (>= 6 steps), "after" = mean A over the post window. Upper V-band and
 # sub-6 GHz sublinks, without the paper's quality-check exclusions (data/paper_fig15_qc_excluded.csv: sublinks whose
 # series duplicates another, or V-band links that see none of their rain storms), and only the paper's sublinks
-# (data/paper_fig15_points.csv: the sublink x storm-part pairs that passed its link-event checks; 318 of its 326
-# sublinks are in 2.0.0). Each point: a sublink's mean over
+# (data/paper_fig15_points.csv: the sublink x storm-part pairs that passed its link-event checks; ids of OpenMesh 2.0.0;
+# 2.0.0 cml 18 is read as cml 381 (FILL), and the ids 2.1.0 removed drop out). Each point: a sublink's mean over
 # the storm parts of the class (snow: wet and dry pooled); lines: least-squares fits.
 
 PATHLEN_BANDS = {"V-high": ("Upper V-band", "#C0392B", (63_000, 71_000)), "5 GHz": ("Sub-6 GHz", "#2E6FB0", (0, 6_000))}
+def paper_fig15_points():
+    """The paper's Fig 15 link x storm-part points (data/paper_fig15_points.csv, OpenMesh 2.0.0 ids) on the record's
+    ids: 2.0.0 cml 18 sublink_1 is read as cml 381 sublink_1 (FILL); points on sublinks the record no longer holds
+    (removed in 2.1.0 for no rain response) drop out. Returns (points, the dropped points)."""
+    pl = pd.read_csv(DATA / "paper_fig15_points.csv", dtype={"cml_id": str, "sublink_id": str}).dropna(subset=["cml_id"])
+    pl.loc[(pl.cml_id == "18") & (pl.sublink_id == "sublink_1"), "cml_id"] = "381"
+    have = set(zip(*[sublink_meta()[c].astype(str) for c in ("cml_id", "sublink_id")]))
+    keep = [(c, s) in have for c, s in zip(pl.cml_id, pl.sublink_id)]
+    return pl[keep].reset_index(drop=True), pl[[not k for k in keep]].reset_index(drop=True)
+
+
 PATHLEN_PAPER = {("Rain", "during", "V-high"): (1.05, 4.56), ("Rain", "during", "5 GHz"): (0.08, 0.88),
             ("Rain", "after", "V-high"): (-0.09, 0.66), ("Rain", "after", "5 GHz"): (0.03, 0.09),
             ("Snow", "during", "V-high"): (0.30, 3.31), ("Snow", "during", "5 GHz"): (0.09, 1.30),
@@ -1351,8 +1397,8 @@ def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_
     if keys is not None:                       # your own sublinks ('cml/sublink'), with the coverage rule
         meta = meta[meta.key.isin(set(keys))]
         use_paper_links = False
-    if use_paper_links:                        # the paper's link x storm-part points (its link-event checks), 2.0.0 ids
-        pl = pd.read_csv(DATA / "paper_fig15_points.csv", dtype={"cml_id": str, "sublink_id": str}).dropna(subset=["cml_id"])
+    if use_paper_links:                        # the paper's link x storm-part points (its link-event checks)
+        pl, _ = paper_fig15_points()
         pts = set(zip(pl.event, pl.cls, pl.cml_id + "/" + pl.sublink_id))
         meta = meta[meta.key.isin({p_[2] for p_ in pts})]
     ph = city_phase()
@@ -1364,7 +1410,7 @@ def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_
     rows = []
     for (eid, s0, e1), grp in parts.groupby(["event", "event_start", "event_end"]):
         w0, w1 = s0 - pd.Timedelta("6h"), max(e1, grp.post_end.max() if grp.post_end.notna().any() else e1) + STEP
-        x = ds[["rsl", "rsl_avg"]].sel(time=slice(w0, w1)).load()
+        x = fill(ds[["rsl", "rsl_avg"]].sel(time=slice(w0, w1)).load())
         lv = x.rsl_avg.fillna(x.rsl).resample(time="10min").mean()
         t = pd.DatetimeIndex(lv.time.values)
         v = lv.values
@@ -1452,7 +1498,7 @@ def _additional_meta():
 
 
 def link_table(links, start=None, end=None):
-    """The links of a figure as a table: source (record = OpenMesh v2.0.0, v1 = OpenMesh v1, additional = data/), id,
+    """The links of a figure as a table: source (record = OpenMesh v2.1.0, v1 = OpenMesh v1, additional = data/), id,
     sublink, label, band, frequency (GHz), length (km), coordinates; with start / end (UTC) also the share of 10-min
     steps with data in that window. links: tuples (source, id, sublink, label, ...)."""
     meta = sublink_meta(with_additional=True).astype({"cml_id": str})
@@ -1513,7 +1559,7 @@ def draw_link_table(t, title=None, ax=None):
         if (t.band == b).any():
             ax.plot([], [], color=c, lw=2.5, label=b)
     if (t.source != "record").any():
-        ax.plot([], [], color="0.3", lw=2.5, ls="--", label="not in v2.0.0 (v1 or data/)")
+        ax.plot([], [], color="0.3", lw=2.5, ls="--", label="not in the record (v1 or data/)")
     ax.legend(loc="lower right", fontsize=7)
     if title:
         ax.set_title(title, fontsize=10, loc="left")

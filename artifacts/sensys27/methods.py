@@ -63,7 +63,7 @@ def path_availability():
 def coverage(meta, start, end):
     """Share of 10-min steps with a value, per sublink, in [start, end) (UTC)."""
     ds = om_.om.open_links()
-    x = ds[["rsl", "rsl_avg"]].sel(time=slice(start, end)).load()
+    x = om_.fill(ds[["rsl", "rsl_avg"]].sel(time=slice(start, end)).load())
     lv = x.rsl.fillna(x.rsl_avg).resample(time="10min").mean()
     share = lv.notnull().mean("time").to_pandas()            # cml_id x sublink_id
     return pd.Series([float(share.loc[str(c), s]) for c, s in zip(meta.cml_id, meta.sublink_id)], index=meta.index)
@@ -96,7 +96,8 @@ def draw_picks(meta, ax=None, title=None):
 def raw(cml, sub, start, end):
     """The record's three level variables of one sublink (DataFrame, UTC): rsl, rsl_avg, rsl_max."""
     ds = om_.om.open_links()
-    x = ds[["rsl", "rsl_avg", "rsl_max"]].sel(cml_id=str(cml), sublink_id=sub, time=slice(start, end)).load()
+    x = ds[["rsl", "rsl_avg", "rsl_max"]].sel(cml_id=[str(cml)], sublink_id=[sub], time=slice(start, end)).load()
+    x = om_.fill(x).isel(cml_id=0, sublink_id=0)
     return x.to_dataframe()[["rsl", "rsl_avg", "rsl_max"]]
 
 
@@ -186,13 +187,17 @@ def gauges_day(start, end, ids=("NYC", "LGA", "JFK"), min_minutes=1200):
     return g[[c for c in g if g[c].notna().sum() >= min_minutes]]
 
 
-def nearby_wet(start, end, sublink="sublink_1", radius=15, min_links=3, min_cover=0.8):
+def nearby_wet(start, end, sublink="top", radius=15, min_links=3, min_cover=0.8):
     """pycomlink's nearby-link wet / dry (Overeem et al. 2016) for every path with 1-min data (to Apr 2025):
     15-min minimum level, short gaps filled (<= 1 h, the method's 24-h max fails on any gap), length in km.
+    sublink="top": each path's highest-frequency radio, site_0 -> site_1 (the record's top_sublink()).
     Returns (wet DataFrame time x cml_id, number of paths)."""
     from pycomlink.processing.wet_dry.nearby_wetdry import nearby_wetdry, calc_distance_between_cml_endpoints
     ds = om_.om.open_links()
-    x = ds.rsl.sel(sublink_id=sublink, time=slice(start, end)).load()
+    if sublink == "top":
+        x = om_.fill(om_.om.io.select_top(ds.rsl.sel(time=slice(start, end))).load())
+    else:
+        x = om_.fill(ds.rsl.sel(sublink_id=[sublink], time=slice(start, end)).load()).isel(sublink_id=0)
     pmin = x.resample(time="15min").min()
     pmin = pmin.where(pmin.notnull().mean("time") > min_cover, drop=True).interpolate_na("time", limit=4)
     pmin = pmin.assign_coords(length=pmin.length / 1000)                  # the method expects km

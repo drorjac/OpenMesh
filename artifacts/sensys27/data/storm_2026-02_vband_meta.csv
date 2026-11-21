@@ -1,3 +1,2 @@
 series,site_0_lat,site_0_lon,site_1_lat,site_1_lon,frequency,length,polarization,direction,notes
 A1,40.715577,-73.984434,40.692097,-73.969114,64800.0,2912.9,vertical,A,60 GHz radio of a dual-radio path (airFiber 60 LR); its 60 GHz level field is not in the OpenMesh 2.0.0 export; path not in 2.0.0
-A2,40.660741,-73.96034,40.672699,-73.96444,68040.0,1373.9,vertical,B,60 GHz radio of a dual-radio path (airFiber 60 LR); its 60 GHz level field is not in the OpenMesh 2.0.0 export; path not in 2.0.0

@@ -1,6 +1,6 @@
 """Shared by both notebooks: paths, the Zenodo download (by DOI, md5 checked) and the results table.
 
-    fetch("openmesh")   # -> <cache>/openmesh-2.0.0   OpenMesh v2.0.0 (NYC Mesh links + weather), 606 MB
+    fetch("openmesh")   # -> <cache>/openmesh-2.1.0   OpenMesh v2.1.0 (NYC Mesh links + weather), 605 MB
     fetch("cosmos")     # -> <cache>/COSMOS_Dataset   COSMOS testbed experiments under snow, 28 MB
     fetch("openmesh_v1")  # -> <cache>/openmesh-v1    OpenMesh v1 (ESSD record), 14 MB zip: 4 traces of Fig 11
 
@@ -26,7 +26,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent             # artifacts/sensys27/
 FIG = ROOT / "figures"                             # every figure and results table goes here
-DATA = ROOT / "data"                               # the 60 GHz series missing from OpenMesh v2.0.0 (README)
+DATA = ROOT / "data"                               # the series OpenMesh 2.1.0 lacks, and the paper's Fig 15 selection
 
 # ------------------------------------------------------------------------------------------- Zenodo download
 
@@ -34,8 +34,8 @@ UA = {"User-Agent": "sensys27-artifact/1.0"}
 
 RECORDS = {
     "openmesh": dict(
-        title="OpenMesh v2.0.0", doi="10.5281/zenodo.23283445", file="openmesh-2.0.0.zip",
-        md5="0ea526b7d48ced4d59e2adbf12cb92cd", size=605_661_743, folder="openmesh-2.0.0",
+        title="OpenMesh v2.1.0", doi="10.5281/zenodo.TODO", file="openmesh-2.1.0.zip",          # TODO: DOI after upload
+        md5="74be142d6702bc65a91e6099db9d3fe4", size=604_549_792, folder="openmesh-2.1.0",
         probe="data/links/openmesh_links.nc", env_zip="OPENMESH_ZIP", env_dir="OPENMESH_DATA"),
     "cosmos": dict(
         title="COSMOS testbed links under snowfall and snow accretion", doi="10.5281/zenodo.24318736",

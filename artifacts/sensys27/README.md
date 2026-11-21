@@ -10,8 +10,8 @@ Badges sought: Artifacts Available, Artifacts Functional, Results Reproduced.
 
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
-| OpenMesh v2.0.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools` | [10.5281/zenodo.23283445](https://doi.org/10.5281/zenodo.23283445) | `openmesh-2.0.0.zip` | 606 MB | both notebooks |
-| OpenMesh v1 (the ESSD record): four Fig 11 links with no data in v2.0.0 for those dates | [10.5281/zenodo.15287692](https://doi.org/10.5281/zenodo.15287692) | `OpenMesh.zip` | 14 MB | `02_openmesh_analysis` |
+| OpenMesh v2.1.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools` | TODO: DOI after the upload | `openmesh-2.1.0.zip` | 605 MB | all three notebooks |
+| OpenMesh v1 (the ESSD record): four Fig 11 links with no data in OpenMesh 2 for those dates | [10.5281/zenodo.15287692](https://doi.org/10.5281/zenodo.15287692) | `OpenMesh.zip` | 14 MB | `02_openmesh_analysis` |
 | COSMOS testbed links under snowfall and snow accretion | [10.5281/zenodo.24318736](https://doi.org/10.5281/zenodo.24318736) | `COSMOS_Snow_Data.zip` | 28 MB | `01_experiments` |
 
 ## Run
@@ -41,6 +41,11 @@ the expected values and tolerances in the tables below.
   unpacked, not downloaded.
 - Already unpacked? Set `OPENMESH_DATA`, `OPENMESH_V1_DATA` or `COSMOS_DATA` to the folder.
 - Until the COSMOS record is published, set `ZENODO_TOKEN` to a token that can read the draft.
+
+**The record's own notebooks.** The OpenMesh zip has three notebooks of its own, unpacked with it into
+`cache/openmesh-2.1.0/tools/notebooks/`: `00_quickstart` (open the files, one event and one link next to the nearest
+gauge), `01_data_overview` (the network, coverage and data quality) and `02_analysis` (links, gauges and radar in rain
+and snow). They are not part of the paper's checks and run as they are, from that folder.
 
 **Requirements** (laptop, Apple M-series, records cached):
 
@@ -104,7 +109,7 @@ links of a figure and turn your own pick into the link list these functions take
 | D3 | Sec 3 | the record's sampling over time (1-min to Apr 2025, then the polling interval) | `sampling_over_time` |
 | A1 | The dataset in numbers (abstract, Sec 3, Table 2) | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
 | A2 | A snowstorm across five V-band links (Fig 10e) | the paper's links, references, window and markers; >= 3 links fade by 10 dB or more (paper: roughly 10-20 dB) | `snowstorm_vband_links` |
-| A3 | Dry vs. wet snow across four bands (Fig 11) | the paper's 16 traces (12 from v2.0.0, 4 from OpenMesh v1), spans and markers; upper V-band within 3 dB during the dry snow (before the first METAR mixed report), 10 dB or more in the wet snow | `dry_vs_wet_snow_four_bands` |
+| A3 | Dry vs. wet snow across four bands (Fig 11) | the paper's 16 traces (12 from the record, 4 from OpenMesh v1), spans and markers; upper V-band within 3 dB during the dry snow (before the first METAR mixed report), 10 dB or more in the wet snow | `dry_vs_wet_snow_four_bands` |
 | A4 | One path, two frequencies: 5.6 vs. 66 GHz (Fig 12) | rain: ~66 GHz minimum -19.5 dB at 23:15 ET on 5 Mar 2026, 5.6 GHz -4.37 dB; snow: -16.5 dB at 07:45 ET on 14 Dec 2025, 5.6 GHz -4.05 dB (±0.25 dB); ASOS peaks 10.16 and 1.78 mm/h (±0.5) | `one_path_two_frequencies` |
 | A5 | Links after a cold snow: slow recovery (Fig 14a) | the paper's five links; >= 3 recover more than 3 h after the snow ends; exactly one (the bottom link) does not recover in the window; air below 0 °C | `cold_snow_slow_recovery` |
 | A6 | Attenuation after the event: snow vs. rain (Fig 14b, c) | the paper's method (METAR events, 6-h dry baseline). (b) the paper's link and three events: rain back to <= 1 dB within 1 h; (c) % of link-events attenuated at 0 / 2 / 6 / 12 h for rain, snow and dry weather within ±3 points of the paper (rain 12.6 / 6.5 / 5.3 / 3.8, snow 39.3 / 32.0 / 13.1 / 10.2, dry 1.6 / 2.4 / 2.9 / 2.6); storms 97 (±10) rain, 15 (±3) snow | `post_event_snow_vs_rain` |
@@ -136,27 +141,51 @@ the end shifts of Fig 14b (in `openmesh.py`) and the selected intervals of Fig 1
 
 | File | Content | Used by |
 |---|---|---|
-| `cml173_vband_65880.csv` + `_meta.csv` | 65.88 GHz radio of the dual-band path cml 173 (CCNY to Sugar Hill, 1.86 km), received at Sugar Hill; 15-min mean level (dBm), 2023-10-29 to 2026-04-30; read as cml 173 `sublink_3` | A4 (Fig 12), A3 choice |
-| `storm_2026-02_vband.csv` + `_meta.csv` | A1: 64.8 GHz, 2.9 km; A2: 68.0 GHz, 1.4 km; 6-min level (dBm), 21-24 Feb 2026 | A2 (Fig 10e) |
-| `coldsnow_2026-01_vband.csv` + `_meta.csv` | B1-B4: 67.0 GHz 2.1 km, 67.0 GHz 1.6 km, 65.9 GHz 2.8 km, 65.9 GHz 2.2 km; 6-min level (dBm), 24-27 Jan 2026 | A5 (Fig 14a) |
+| `cml173_vband_65880.csv` | the paper's series of the 65.88 GHz radio of cml 173 (CCNY to Sugar Hill, 1.86 km), received at Sugar Hill = the record's cml 173 `sublink_3`; 15-min mean level (dBm), 2023-10-29 to 2026-04-30. The record keeps fewer minutes of it: 67 % of these 15-min means equal the record's | A4 (Fig 12) |
+| `cml381_s1_ap_2023-10_2024-04.csv.gz` | cml 381 `sublink_1` (66.96 GHz, 1.82 km) before the record's first value on 2024-04-03: the access point's own series (OpenMesh 2.0.0 cml 18 `sublink_1`), 1-min level (dBm), 2023-10-29 to 2024-04-02. A best guess of its path, below | A6 (Fig 14b), A7 (Fig 15), `03_methods` |
+| `storm_2026-02_vband.csv` + `_meta.csv` | A1: 64.8 GHz, 2.9 km, the paper's series (both directions of cml 391, mixed); 6-min level (dBm), 21-24 Feb 2026 | A2 (Fig 10e) |
+| `coldsnow_2026-01_vband.csv` + `_meta.csv` | B3: 65.9 GHz 2.8 km (Wave Nano, not in the record); B4: 65.9 GHz 2.2 km, the paper's series (both directions of cml 388, mixed); 6-min level (dBm), 24-27 Jan 2026 | A5 (Fig 14a) |
 | `pws_fig11_2024.csv`, `pws_metadata.csv` | Weather Underground stations (rain rate and amount, temperature, humidity) for the two Fig 11 events, and the station list. Extract of the OpenMesh PWS record (CC BY-NC 4.0, data from Weather Underground) | A3 (Fig 11), D1 |
 | `paper_fig15_parts.csv`, `paper_fig15_steps.csv`, `paper_fig15_points.csv`, `paper_fig15_qc_excluded.csv` | the paper's Fig 15 selection, times and ids only: storm parts and their post-event windows, the selected 10-min steps, the sublink x storm-part points, and the sublinks its quality check dropped | A7 (Fig 15) |
 
 All times are in UTC. The `_meta.csv` files give coordinates, frequency, length, polarization and direction in the
 layout of the record's `links_metadata.csv`.
 
-**Why the record lacks the 60 GHz series.**
-- All but one are Ubiquiti airFiber 60 LR radios. The record was built from a network-management export with four
-  level fields per radio: `rsl`, `rsl_remote`, `rsl_max` and `rsl_remote_max`.
-- The airFiber 60 LR reports its 60 GHz level in separate fields (`rsl_60g`, `rsl_60g_remote`), which the export
-  did not hold. So no airFiber 60 LR radio reached the build.
-- The network has 19 such paths, 14 of them with 60 GHz data. cml 173 is in 2.0.0 only through its 5.56 GHz radio.
-- The one exception is B3, a Wave Nano path that is not in 2.0.0 either.
+**Why these series are in `data/`.** OpenMesh 2.1.0 holds the 60 GHz radios that 2.0.0 lacked (its export did not
+carry the airFiber 60 LR's 60 GHz level), so the figures read them from the record: Fig 10e cml 375, Fig 14a cml 279
+and 386. `data/` keeps only what the record does not hold as the paper used it:
+- cml 173 at 65.88 GHz: the paper's 15-min series of the record's cml 173 `sublink_3`, from more minutes than the
+  record keeps.
+- A1 and B4: the paper's series of the record's cml 391 and 388. They switch between the path's two directions in
+  blocks of hours (every value equals one of the two directions in the record), a mix from the earlier archive the
+  paper read; the record holds each direction separately. The figures use the paper's series.
+- B3: a Wave Nano path that is not in the record.
+- cml 381 before 2024-04-03. OpenMesh 2.0.0 put the access point 5916's own series on its path to one station (cml 18,
+  1.30 km, Fig 14b and one Fig 15 point in the paper). The access point serves four stations, and its own series
+  belongs to none of them alone, so 2.1.0 drops it. Of the four paths it matches cml 381 (to station 155, 1.82 km)
+  best: where both exist, 69 % of 148 k minutes within 1 dB, median difference -1 dB, correlation 0.93 (the 1.30 km
+  path: 0-4 %, +13 dB). So the artifact reads it as cml 381 `sublink_1` before that path's own data start. A best
+  guess of the path, not a measured assignment.
 
-This is a gap in the export, not a selection decision; a later version of the record is planned to add these radios.
 Source: NYC Mesh network-management data, the same network and units as the record; CC BY 4.0.
 
-A1 counts the record as published, without these series (58 upper V-band sublinks, as in the paper).
+## OpenMesh 2.1.0 and the paper's numbers
+
+The paper's numbers were computed on OpenMesh 2.0.0. 2.1.0 adds radios, drops 21 5 GHz links and 19 single directions
+that show no response to rain, and corrects three paths (cml 18, 20, 25). On 2.1.0, 10 rows of `results_openmesh.csv`
+are outside the paper's tolerance (`DIFF`); every figure keeps the paper's links, events and processing.
+
+| Item | Paper (2.0.0) | 2.1.0 | Why |
+|---|---|---|---|
+| A1 paths / sublinks | 372 / 758 | 376 / 773 | the added and removed links |
+| A1 sublinks sub-6 GHz / lower V / upper V | 678 / 8 / 58 | 629 / 19 / 111 | 60 GHz radios added, 5 GHz links without rain response removed |
+| A6 (c) snow, % attenuated at +0 h / +12 h | 39.3 / 10.2 | 43.7 / 13.5 | 101 K / V sublinks instead of 56 (the paper: 68) |
+| A6 (c) storms rain / snow | 97 / 15 | 112 / 22 | storms with at least one qualifying sublink, more sublinks |
+| A7 upper V-band, during snow: slope | +0.30 dB/km | +0.57 dB/km | cml 20 (a new radio on a 111 m path in 2.1.0, 621 m in 2.0.0), cml 25 (directions corrected) and the access-point series (above) change three of the 18 points; the mean (3.28 vs 3.31 dB) and the other 15 slopes and means pass |
+
+The A7 slope after snow, outside the tolerance on 2.0.0 (-0.25 vs +0.02 dB/km), passes on 2.1.0 (-0.05). 783 of the
+paper's 11,059 Fig 15 points are on removed 5 GHz sublinks and drop out (`paper_fig15_points()`); the 5 GHz slopes and
+means still pass.
 
 ## Layout
 
@@ -167,12 +196,13 @@ README.md                    this file
 03_methods.ipynb             tutorial: picking links, time series, wet / dry, baselines, rain retrieval, detection
 common.py                    paths, Zenodo download by DOI (md5 checked), results table
 experiments.py               E1-E4
-openmesh.py                  the OpenMesh v2.0.0 / v1 readers, PWS, D1-D3, A1-A7 (the paper's methods), X2-X3
+openmesh.py                  the OpenMesh v2.1.0 / v1 readers, PWS, D1-D3, A1-A7 (the paper's methods), X2-X3
 methods.py                   helpers of 03_methods (picking, wet / dry, baselines, rain; pycomlink wrappers)
-data/                        the series missing from OpenMesh v2.0.0, the Fig 11 PWS, the paper's Fig 15 selection
+data/                        the few series the record lacks or holds in part, the Fig 11 PWS, the paper's Fig 15 selection
 figures/                     outputs of a run (created by run_all.sh, git-ignored)
 requirements.txt, Dockerfile, run_all.sh
-cache/                       downloaded records (git-ignored)
+cache/                       downloaded records (git-ignored); the OpenMesh record's own notebooks are in
+                             cache/openmesh-2.1.0/tools/notebooks/
 ```
 
 ## Credits and license
