@@ -186,13 +186,14 @@ def wet_bulb(t, rh):
 
 # ---- A1: dataset numbers (paper: abstract, Sec 3, Table 2). --------------------------------------------------------
 
-# Band edges as in the paper (Sec 3 and Table 2): sub-6 GHz (NYC Mesh 5.29-5.83 GHz), K-band (24 GHz),
-# lower V-band (V-low, 58 to 63 GHz), upper V-band (V-high, 64 to 70 GHz). The record has nothing between 6 and 24 GHz,
-# between 24.2 and 58 GHz, or between 62.64 and 64.80 GHz (the empty gap between 802.11ad channel groups).
+# Band edges as in the paper (Sec 3 and Table 2) and the record's tools (V60 split at 63 GHz): sub-6 GHz (NYC Mesh
+# 5.29-5.83 GHz), K-band (24 GHz), lower V-band (V-low, 58.32-62.64 GHz), upper V-band (V-high, 63.72-69.12 GHz). The
+# record has nothing between 6 and 24 GHz or between 24.2 and 58 GHz. The one radio between 62.64 and 64.80 GHz is cml
+# 392 (158 m) at 63.72 GHz, the bonded 802.11ad channel 3+4; like the record, the artifact counts it as upper V-band.
 
 EDGES_MHZ = [0, 6_000, 30_000, 63_000, 71_000]
 BAND_LABELS = ["sub-6 GHz", "K-band", "lower V-band", "upper V-band"]
-PAPER = {"links": 372, "sublinks": 758, "sub-6 GHz": 678, "K-band": 14, "lower V-band": 8, "upper V-band": 58,
+PAPER = {"links": 376, "sublinks": 773, "sub-6 GHz": 629, "K-band": 14, "lower V-band": 19, "upper V-band": 111,
          "first month": "2023-10", "last month": "2026-11"}
 
 

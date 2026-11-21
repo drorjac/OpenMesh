@@ -107,7 +107,7 @@ links of a figure and turn your own pick into the link list these functions take
 | D1 | Sec 3, Fig 3 | the paths by band, the ASOS gauges and the PWS stations; link counts and lengths per band (the record's `openmesh_tools.plots`) | `network_map`, `link_features_*` |
 | D2 | Sec 3, Fig 4 | three winters at JFK (GHCN), the paper's METAR events by type, the ten radar days; per-winter table | `three_winters_weather` |
 | D3 | Sec 3 | the record's sampling over time (1-min to Apr 2025, then the polling interval) | `sampling_over_time` |
-| A1 | The dataset in numbers (abstract, Sec 3, Table 2) | 372 links, 758 sublinks: 678 sub-6 GHz, 14 K-band, 8 lower V-band, 58 upper V-band; Oct 2023 to Nov 2026 (exact) | table in the notebook |
+| A1 | The dataset in numbers (abstract, Sec 3, Table 2) | 376 links, 773 sublinks: 629 sub-6 GHz, 14 K-band, 19 lower V-band, 111 upper V-band (V60 split at 63 GHz); Oct 2023 to Nov 2026 (exact) | table in the notebook |
 | A2 | A snowstorm across five V-band links (Fig 10e) | the paper's links, references, window and markers; >= 3 links fade by 10 dB or more (paper: roughly 10-20 dB) | `snowstorm_vband_links` |
 | A3 | Dry vs. wet snow across four bands (Fig 11) | the paper's 16 traces (12 from the record, 4 from OpenMesh v1), spans and markers; upper V-band within 3 dB during the dry snow (before the first METAR mixed report), 10 dB or more in the wet snow | `dry_vs_wet_snow_four_bands` |
 | A4 | One path, two frequencies: 5.6 vs. 66 GHz (Fig 12) | rain: ~66 GHz minimum -19.5 dB at 23:15 ET on 5 Mar 2026, 5.6 GHz -4.37 dB; snow: -16.5 dB at 07:45 ET on 14 Dec 2025, 5.6 GHz -4.05 dB (±0.25 dB); ASOS peaks 10.16 and 1.78 mm/h (±0.5) | `one_path_two_frequencies` |
@@ -171,14 +171,13 @@ Source: NYC Mesh network-management data, the same network and units as the reco
 
 ## OpenMesh 2.1.0 and the paper's numbers
 
-The paper's numbers were computed on OpenMesh 2.0.0. 2.1.0 adds radios, drops 21 5 GHz links and 19 single directions
-that show no response to rain, and corrects three paths (cml 18, 20, 25). On 2.1.0, 10 rows of `results_openmesh.csv`
-are outside the paper's tolerance (`DIFF`); every figure keeps the paper's links, events and processing.
+The paper's figure numbers were computed on OpenMesh 2.0.0; its dataset counts (A1: 376 / 773, Table 2) are those of
+2.1.0. 2.1.0 adds radios, drops 21 5 GHz links and 19 single directions that show no response to rain, and corrects
+three paths (cml 18, 20, 25). On 2.1.0, 5 rows of `results_openmesh.csv` are outside the paper's tolerance (`DIFF`);
+every figure keeps the paper's links, events and processing.
 
 | Item | Paper (2.0.0) | 2.1.0 | Why |
 |---|---|---|---|
-| A1 paths / sublinks | 372 / 758 | 376 / 773 | the added and removed links |
-| A1 sublinks sub-6 GHz / lower V / upper V | 678 / 8 / 58 | 629 / 19 / 111 | 60 GHz radios added, 5 GHz links without rain response removed |
 | A6 (c) snow, % attenuated at +0 h / +12 h | 39.3 / 10.2 | 43.7 / 13.5 | 101 K / V sublinks instead of 56 (the paper: 68) |
 | A6 (c) storms rain / snow | 97 / 15 | 112 / 22 | storms with at least one qualifying sublink, more sublinks |
 | A7 upper V-band, during snow: slope | +0.30 dB/km | +0.57 dB/km | cml 20 (a new radio on a 111 m path in 2.1.0, 621 m in 2.0.0), cml 25 (directions corrected) and the access-point series (above) change three of the 18 points; the mean (3.28 vs 3.31 dB) and the other 15 slopes and means pass |
