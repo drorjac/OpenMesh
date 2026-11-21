@@ -34,7 +34,7 @@ UA = {"User-Agent": "sensys27-artifact/1.0"}
 
 RECORDS = {
     "openmesh": dict(
-        title="OpenMesh v2.1.0", doi="10.5281/zenodo.TODO", file="openmesh-2.1.0.zip",          # TODO: DOI after upload
+        title="OpenMesh v2.1.0", doi="10.5281/zenodo.24364841", file="openmesh-2.1.0.zip",
         md5="74be142d6702bc65a91e6099db9d3fe4", size=604_549_792, folder="openmesh-2.1.0",
         probe="data/links/openmesh_links.nc", env_zip="OPENMESH_ZIP", env_dir="OPENMESH_DATA"),
     "cosmos": dict(

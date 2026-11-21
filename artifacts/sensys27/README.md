@@ -10,7 +10,7 @@ Badges sought: Artifacts Available, Artifacts Functional, Results Reproduced.
 
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
-| OpenMesh v2.1.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools` | TODO: DOI after the upload | `openmesh-2.1.0.zip` | 605 MB | all three notebooks |
+| OpenMesh v2.1.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools` | [10.5281/zenodo.24364841](https://doi.org/10.5281/zenodo.24364841) | `openmesh-2.1.0.zip` | 605 MB | all three notebooks |
 | OpenMesh v1 (the ESSD record): four Fig 11 links with no data in OpenMesh 2 for those dates | [10.5281/zenodo.15287692](https://doi.org/10.5281/zenodo.15287692) | `OpenMesh.zip` | 14 MB | `02_openmesh_analysis` |
 | COSMOS testbed links under snowfall and snow accretion | [10.5281/zenodo.24318736](https://doi.org/10.5281/zenodo.24318736) | `COSMOS_Snow_Data.zip` | 28 MB | `01_experiments` |
 

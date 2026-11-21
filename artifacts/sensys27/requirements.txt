@@ -1,5 +1,5 @@
 # Pinned versions the artifact was run with (Python 3.11). The OpenMesh record's own reader, openmesh_tools, comes
-# with the downloaded openmesh-2.0.0.zip (tools/openmesh_tools) and needs only the packages below.
+# with the downloaded openmesh-2.1.0.zip (tools/openmesh_tools) and needs only the packages below.
 numpy==2.4.6
 pandas==3.0.6
 xarray==2026.9.0
