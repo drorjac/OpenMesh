@@ -17,3 +17,5 @@ poligrain==0.3.1
 bottleneck==1.6.0
 # OpenSense methods (wet / dry, baseline, wet antenna, k-R), notebook 03
 pycomlink==0.6.0
+# OpenSense PWS checks (faulty zeros, high influx, station outlier), notebook 04
+pypwsqc==0.3.0

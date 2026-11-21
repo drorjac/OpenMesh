@@ -45,6 +45,10 @@ RECORDS = {
         title="OpenMesh v1 (ESSD record)", doi="10.5281/zenodo.15287692", file="OpenMesh.zip",
         md5="ce73e7867ed2fa84e2754ac05c9fc50e", size=13_740_767, folder="openmesh-v1",
         probe="dataset/links/ds_openmesh.nc", env_zip="OPENMESH_V1_ZIP", env_dir="OPENMESH_V1_DATA", own_folder=True),
+    "pws": dict(
+        title="OpenMesh PWS (NYC personal weather stations, 2023-10 to 2024-07)", doi="10.5281/zenodo.17508286",
+        file="PWS_NYC_WU.zip", md5="d5fd0f147c643d92daaadaa30402ce74", size=14_721_759, folder="PWS_NYC_WU",
+        probe="pws_wu_os.nc", env_zip="PWS_ZIP", env_dir="PWS_DATA", own_folder=True),
 }
 
 
