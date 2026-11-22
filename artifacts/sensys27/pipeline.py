@@ -225,11 +225,41 @@ def window_checks(lv, wet, min_cover=0.9, max_dry_std=1.5, stuck_hours=6, max_st
 # ------------------------------------------------------------------------------------------------- reference sensors
 
 GAUGES = ("NYC", "LGA", "JFK", "EWR", "TEB")
+_GAUGE = {}
+
+
+def gauge_minutes(start, end, ids=GAUGES, factor=2.0, slack=3.0):
+    """ASOS 1-min precipitation (mm), checked per day against the same station's GHCN daily total.
+
+    The record flags a station's rain for a whole month when its monthly total disagrees with the radar (flag 2).
+    After the big snow of 25 Jan 2026 the heated gauges of NYC, LGA and EWR report precipitation on dry days (snow
+    melting in the funnel: NYC 275 mm on 28 Jan while GHCN has 0; the same in the IEM source), so January and February
+    2026 are flagged at these stations, and their real storms with them. Here a day is dropped only when the
+    station's day total exceeds factor x GHCN + slack (mm); minutes above 5 mm (flag 1) are dropped too. The paper's
+    analyses (openmesh.py) keep the record's own flag."""
+    key = "all"
+    if key not in _GAUGE:
+        ds = om_.om.io.asos(only_ok=False)
+        r = ds.rainfall_amount.to_pandas().T
+        f = ds.rainfall_flag.to_pandas().T
+        r = r.where(f != 1)
+        g = pd.read_csv(fetch("openmesh") / "data" / "weather" / "ghcn" / "ghcn_daily.csv", parse_dates=["date"])
+        g = g.pivot_table(index="date", columns="asos_id", values="precipitation_mm")
+        day = r.resample("1D").sum(min_count=60)
+        bad = pd.DataFrame(False, index=day.index, columns=day.columns)
+        for s in day.columns:
+            if s in g:
+                ref = g[s].reindex(day.index)
+                bad[s] = (day[s] > factor * ref + slack) & ref.notna()
+        mask = bad.reindex(r.index, method="ffill").fillna(False)
+        _GAUGE[key] = r.mask(mask)
+    r = _GAUGE[key]
+    return r.loc[pd.Timestamp(start):pd.Timestamp(end), [i for i in ids if i in r.columns]]
 
 
 def asos_rate(start, end, ids=GAUGES, freq="15min"):
     """ASOS 1-min precipitation summed to `freq`, in mm/h (DataFrame time x station; liquid equivalent in snow)."""
-    g = om_.asos_frame(start, end, list(ids), "rainfall_amount")
+    g = gauge_minutes(start, end, ids)
     return g.resample(freq, label="right", closed="right").sum(min_count=1) * (pd.Timedelta("1h") / pd.Timedelta(freq))
 
 
@@ -290,7 +320,7 @@ HHC = {10: "biological", 20: "ground clutter", 30: "ice crystals", 40: "dry snow
 
 def wet_gauges(index, start, end, ids=("NYC", "LGA", "JFK"), pad="1h"):
     """Wet where any ASOS gauge reports precipitation, widened by `pad` on both sides."""
-    r = om_.asos_frame(start, end, list(ids), "rainfall_amount").max(axis=1)
+    r = gauge_minutes(start, end, ids).max(axis=1)
     w = (r > 0).astype(float).rolling(pad, center=True, min_periods=1).max() > 0
     return w.reindex(index, method="nearest", tolerance=pd.Timedelta("10min")).fillna(False).astype(bool)
 

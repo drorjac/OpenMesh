@@ -65,105 +65,158 @@ def path_density(meta, box, cell_km=1.0, n=60):
     return xe, ye, np.ma.masked_equal(C, 0) / cell_km ** 2
 
 
-def network_map(chosen=None, sel=None, pws=None, radar=True, name="explorer_map"):
-    """The whole network as the paper's Fig 3a: every path coloured by band (the chosen ones on top, the rest
-    gray when a selection is given), the ASOS gauges, the PWS of the PWS record, the radar grid, COSMOS, and the
-    path density of the selected area as an inset."""
-    allm = P.sublinks()
-    lat0, lat1, lon0, lon1 = 40.57, 40.90, -74.10, -73.70
-    fig, ax = plt.subplots(figsize=(9, 9 * (lat1 - lat0) / ((lon1 - lon0) / ASP)))
+def _legend(ax, meta, highlight, pws, extra=()):
+    hl = set(highlight) if highlight else set(P.BANDS)
+    n_b = meta.groupby("band").cml_id.nunique()
+    h = [Line2D([], [], color=P.COLOR[b] if b in hl else "0.75", lw=2.5,
+                label=f"{P.LABEL[b]}: {int(n_b.get(b, 0))} paths") for b in P.BANDS]
+    h += [Line2D([], [], ls="", marker="^", color="k", ms=8, label="ASOS gauge")]
+    if pws is not None:
+        h += [Line2D([], [], ls="", marker="o", color="#6A3D9A", ms=6, label=f"PWS ({len(pws)})")]
+    h += [Line2D([], [], ls="", marker="*", color="#FFD23F", mec="k", ms=12, label="COSMOS testbed"), *extra]
+    return h
+
+
+def network_map(chosen=None, highlight=None, pws=None, box=None, ax=None, title=None, labels=True):
+    """One map panel: the chosen paths (default: all) on the borough outlines, the bands in `highlight` in colour and
+    the others in gray (default: every band in colour), the ASOS gauges, the PWS, COSMOS, and `box` dashed."""
+    meta = chosen if chosen is not None else P.sublinks()
+    lat0, lat1, lon0, lon1 = 40.57, 40.90, -74.08, -73.72
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 8 * (lat1 - lat0) / ((lon1 - lon0) / ASP)))
     boroughs(ax)
-    if chosen is None:
-        draw_paths(ax, allm)
-    else:
-        draw_paths(ax, allm, lw=0.7, gray=True, zorder=1)
-        draw_paths(ax, chosen, lw=1.3, zorder=3)
+    if labels:
+        for txt, (la, lo) in {"MANHATTAN": (40.792, -73.985), "BROOKLYN": (40.628, -73.925), "QUEENS": (40.74, -73.80),
+                              "BRONX": (40.862, -73.865), "STATEN IS.": (40.585, -74.07)}.items():
+            ax.text(lo, la, txt, fontsize=8, color="0.55", ha="center", style="italic", zorder=0.6)
+    hl = set(highlight) if highlight else set(P.BANDS)
+    draw_paths(ax, meta[~meta.band.isin(hl)], lw=0.8, gray=True, zorder=1)
+    draw_paths(ax, meta[meta.band.isin(hl)], lw=1.2, zorder=3)
     st = om_.om.io.asos_stations()
     ax.scatter(st.lon, st.lat, marker="^", s=70, c="k", zorder=6)
     for i, r in st.iterrows():
         if lon0 < r.lon < lon1 and lat0 < r.lat < lat1:
             ax.text(r.lon + 0.006, r.lat, i, fontsize=9, va="center", zorder=7, path_effects=HALO)
     if pws is not None:
-        ax.scatter(pws.lon, pws.lat, s=16, c="#6A3D9A", alpha=0.8, lw=0, zorder=5)
-    ax.scatter(COSMOS[1], COSMOS[0], marker="*", s=220, c="#FFD23F", edgecolors="k", linewidths=0.7, zorder=7)
-    ax.text(COSMOS[1] - 0.008, COSMOS[0] + 0.004, "COSMOS", fontsize=9, ha="right", zorder=7, path_effects=HALO)
-    if radar:                                            # the MRMS cells (0.01 deg, about 1 km), faint
-        r0 = P.radar_day("rain", "2024-03-23")
-        for x in r0.lon.values[::2]:
-            ax.axvline(x, color="k", lw=0.25, alpha=0.12, zorder=0.5)
-        for y in r0.lat.values[::2]:
-            ax.axhline(y, color="k", lw=0.25, alpha=0.12, zorder=0.5)
-    box = sel.box() if sel is not None and sel.area != "NYC" else P.AREAS["Brooklyn"]
-    ax.add_patch(plt.Rectangle((box[2], box[0]), box[3] - box[2], box[1] - box[0], fill=False, ec="k", lw=1.2,
-                               ls="--", zorder=8))
-    # inset: path density of the box
-    ia = ax.inset_axes([0.60, 0.56, 0.39, 0.43])
-    boroughs(ia)
-    dens_meta = chosen if chosen is not None else allm
-    xe, ye, D = path_density(dens_meta, box)
-    im = ia.pcolormesh(xe, ye, D, cmap="viridis", vmin=0, vmax=max(10, float(np.nanpercentile(D.compressed(), 95)))
-                       if D.count() else 10, zorder=1)
-    for r in dens_meta.drop_duplicates("cml_id").itertuples():
-        ia.plot([r.site_0_lon, r.site_1_lon], [r.site_0_lat, r.site_1_lat], color="k", lw=0.5, zorder=2)
-    ia.set(xlim=(box[2], box[3]), ylim=(box[0], box[1]), aspect=ASP, xticks=[], yticks=[])
-    for s in ia.spines.values():
-        s.set(ls="--", lw=1.2)
-    cax = ia.inset_axes([0.52, 0.06, 0.44, 0.04])
-    fig.colorbar(im, cax=cax, orientation="horizontal", extend="max")
-    cax.set_title("paths / km²", fontsize=8, pad=2)
-    cax.tick_params(labelsize=7)
-    # legend and scale
-    h = [Line2D([], [], color=P.COLOR[b], lw=2, label=P.LABEL[b]) for b in P.BANDS]
-    h += [Line2D([], [], ls="", marker="^", color="k", ms=7, label="ASOS gauge"),
-          Line2D([], [], ls="", marker="o", color="#6A3D9A", ms=5, label="PWS (PWS record)"),
-          Line2D([], [], ls="", marker="*", color="#FFD23F", mec="k", ms=11, label="COSMOS testbed"),
-          Line2D([], [], color="k", lw=0.5, alpha=0.3, label="radar grid (MRMS; every 2nd cell)")]
-    if chosen is not None:
-        h.insert(4, Line2D([], [], color="0.72", lw=2, label="not chosen"))
-    ax.legend(handles=h, loc="lower left", bbox_to_anchor=(0.0, 0.06), fontsize=8, framealpha=0.95)
+        ax.scatter(pws.lon, pws.lat, s=16, c="#6A3D9A", alpha=0.85, lw=0, zorder=5)
+    ax.scatter(COSMOS[1], COSMOS[0], marker="*", s=200, c="#FFD23F", edgecolors="k", linewidths=0.7, zorder=7)
+    if box is not None:
+        ax.add_patch(plt.Rectangle((box[2], box[0]), box[3] - box[2], box[1] - box[0], fill=False, ec="k", lw=1.2,
+                                   ls="--", zorder=8))
     km = 5 / (111.0 * np.cos(np.deg2rad(40.73)))
     ax.plot([lon1 - 0.01 - km, lon1 - 0.01], [lat0 + 0.01] * 2, color="k", lw=3, solid_capstyle="butt")
     ax.text(lon1 - 0.01 - km / 2, lat0 + 0.015, "5 km", ha="center", fontsize=9)
     ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1), aspect=ASP, xticks=[], yticks=[])
-    n = (chosen if chosen is not None else allm)
-    ax.set_title(f"{n.cml_id.nunique()} paths, {len(n)} sublinks" + (" chosen" if chosen is not None else ""),
-                 fontsize=11, loc="left")
-    _save(fig, name)
-    return fig
+    if title:
+        ax.set_title(title, fontsize=11, loc="left")
+    return ax
 
 
-def zoom_map(chosen, sel, pws=None, name="explorer_zoom"):
-    """The selected area: path density (left) and the chosen paths with the sensors on street-level tiles when
-    contextily is installed, else on the borough outlines (right)."""
-    box = sel.box()
-    lat0, lat1, lon0, lon1 = box
-    fig, axes = plt.subplots(1, 2, figsize=(14, 7 * (lat1 - lat0) / ((lon1 - lon0) / ASP)))
-    xe, ye, D = path_density(chosen, box, cell_km=0.5)
-    ax = axes[0]
-    boroughs(ax)
-    im = ax.pcolormesh(xe, ye, D, cmap="viridis", zorder=1)
-    draw_paths(ax, chosen, lw=0.8, zorder=2)
-    fig.colorbar(im, ax=ax, label="paths per km² (0.5 km cells)", shrink=0.7)
-    ax.set_title("Path density", loc="left")
-    ax = axes[1]
-    try:
-        import contextily as cx
-        ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1))
-        cx.add_basemap(ax, crs="EPSG:4326", source=cx.providers.Esri.WorldGrayCanvas, attribution_size=6)
-    except Exception:
-        boroughs(ax)
-    draw_paths(ax, chosen, lw=1.5, zorder=3)
-    st = om_.om.io.asos_stations()
-    ax.scatter(st.lon, st.lat, marker="^", s=90, c="k", zorder=6)
-    if pws is not None:
-        ax.scatter(pws.lon, pws.lat, s=40, c="#6A3D9A", edgecolor="w", zorder=5)
-    ax.set_title("The chosen paths, the gauges and the PWS", loc="left")
-    for a in axes:
-        a.set(xlim=(lon0, lon1), ylim=(lat0, lat1), aspect=ASP)
-        a.tick_params(labelsize=8)
+def overview(chosen, highlight=("V-low", "V-high"), pws=None, box=None, name="explorer_map"):
+    """Two maps side by side: every chosen path in colour (left), and the `highlight` bands in colour with the
+    rest in gray (right)."""
+    fig, axes = plt.subplots(1, 2, figsize=(17, 8.6))
+    n = chosen.cml_id.nunique()
+    network_map(chosen, None, pws, box, axes[0], f"All chosen paths ({n})")
+    names = ", ".join(P.LABEL[b] for b in highlight)
+    k = chosen[chosen.band.isin(highlight)].cml_id.nunique()
+    network_map(chosen, highlight, pws, box, axes[1], f"Highlighted: {names} ({k} paths)", labels=False)
+    axes[1].legend(handles=_legend(axes[1], chosen, None, pws), loc="upper left", bbox_to_anchor=(1.01, 1.0),
+                   fontsize=9, frameon=False)
     fig.tight_layout()
     _save(fig, name)
     return fig
+
+
+def density(chosen, box, highlight=("V-low", "V-high"), cell_km=0.5, name="explorer_density"):
+    """Path density (paths crossing each cell, per km²) in `box`: every chosen band (left) and the `highlight`
+    bands (right), each with its paths drawn thin on top."""
+    lat0, lat1, lon0, lon1 = box
+    fig, axes = plt.subplots(1, 2, figsize=(15, 7 * (lat1 - lat0) / ((lon1 - lon0) / ASP) + 0.6))
+    parts = [("all bands", chosen), (", ".join(P.LABEL[b] for b in highlight), chosen[chosen.band.isin(highlight)])]
+    for ax, (lab, m) in zip(axes, parts):
+        boroughs(ax)
+        xe, ye, D = path_density(m, box, cell_km=cell_km)
+        im = ax.pcolormesh(xe, ye, D, cmap="viridis", zorder=1)
+        for r in m.drop_duplicates("cml_id").itertuples():
+            ax.plot([r.site_0_lon, r.site_1_lon], [r.site_0_lat, r.site_1_lat], color="w", lw=0.5, alpha=0.7, zorder=2)
+        fig.colorbar(im, ax=ax, label=f"paths per km² ({cell_km} km cells)", shrink=0.8)
+        ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1), aspect=ASP)
+        ax.tick_params(labelsize=8)
+        ax.set_title(f"Path density: {lab} ({m.cml_id.nunique()} paths)", loc="left", fontsize=10)
+    fig.tight_layout()
+    _save(fig, name)
+    return fig
+
+
+def zoom_map(chosen, sel, pws=None, highlight=None, name="explorer_zoom"):
+    """The selected area on street-level tiles (if contextily is installed, else the borough outlines): the chosen
+    paths (the `highlight` bands in colour, the rest gray), the gauges and the PWS."""
+    lat0, lat1, lon0, lon1 = sel.box()
+    fig, ax = plt.subplots(figsize=(9, 9 * (lat1 - lat0) / ((lon1 - lon0) / ASP)))
+    ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1))
+    try:
+        import contextily as cx
+        cx.add_basemap(ax, crs="EPSG:4326", source=cx.providers.Esri.WorldGrayCanvas, attribution_size=6)
+    except Exception:
+        boroughs(ax)
+    hl = set(highlight) if highlight else set(P.BANDS)
+    draw_paths(ax, chosen[~chosen.band.isin(hl)], lw=0.9, gray=True, zorder=2)
+    draw_paths(ax, chosen[chosen.band.isin(hl)], lw=1.5, zorder=3)
+    st = om_.om.io.asos_stations()
+    ax.scatter(st.lon, st.lat, marker="^", s=90, c="k", zorder=6)
+    if pws is not None:
+        ax.scatter(pws.lon, pws.lat, s=45, c="#6A3D9A", edgecolor="w", zorder=5)
+    ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1), aspect=ASP)
+    ax.tick_params(labelsize=8)
+    ax.legend(handles=_legend(ax, chosen, highlight, pws), loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=9,
+              frameon=False)
+    ax.set_title(f"{sel.area}: the chosen paths, the gauges and the PWS", loc="left")
+    _save(fig, name)
+    return fig
+
+
+def interactive_map(chosen, pws=None, radar=True, highlight=None):
+    """A zoomable map (folium / Leaflet) with one layer per band, the ASOS gauges, the PWS, COSMOS and the radar grid,
+    each switched on and off in the layer menu (top right); hover a path for its id, frequency, length and borough.
+    `highlight`: only these bands are switched on at the start."""
+    import folium
+    m = folium.Map(location=[40.71, -73.95], zoom_start=12, tiles="cartodbpositron", control_scale=True)
+    hl = set(highlight) if highlight else set(P.BANDS)
+    for b in P.BANDS:
+        q = chosen[chosen.band == b]
+        fg = folium.FeatureGroup(name=f"{P.LABEL[b]} ({q.cml_id.nunique()} paths)", show=b in hl)
+        for r in q.itertuples():
+            folium.PolyLine([(r.site_0_lat, r.site_0_lon), (r.site_1_lat, r.site_1_lon)], color=P.COLOR[b],
+                            weight=2 if b == "sub6" else 4, opacity=0.8,
+                            tooltip=f"cml {r.cml_id} {r.sublink_id}: {r.freq_ghz:.2f} GHz, {r.length_km:.2f} km, "
+                                    f"{r.borough or 'outside NYC'}").add_to(fg)
+        fg.add_to(m)
+    fg = folium.FeatureGroup(name="ASOS gauges")
+    for i, r in om_.om.io.asos_stations().iterrows():
+        folium.RegularPolygonMarker((r.lat, r.lon), number_of_sides=3, radius=8, color="k", fill=True, fill_opacity=1,
+                                    tooltip=f"ASOS {i}").add_to(fg)
+    fg.add_to(m)
+    if pws is not None:
+        fg = folium.FeatureGroup(name=f"PWS ({len(pws)})")
+        for i, r in pws.iterrows():
+            folium.CircleMarker((r.lat, r.lon), radius=4, color="#6A3D9A", fill=True, fill_opacity=0.9,
+                                tooltip=f"PWS {i}").add_to(fg)
+        fg.add_to(m)
+    fg = folium.FeatureGroup(name="COSMOS testbed")
+    folium.Marker(COSMOS, tooltip="COSMOS testbed (01_experiments)", icon=folium.Icon(color="orange", icon="star")).add_to(fg)
+    fg.add_to(m)
+    if radar:
+        r0 = P.radar_day("rain", "2024-03-23")
+        lo, la = r0.lon.values, r0.lat.values
+        fg = folium.FeatureGroup(name="radar grid (MRMS, 1 km)", show=False)
+        for x in lo[::1]:
+            folium.PolyLine([(la.min(), x), (la.max(), x)], color="#555", weight=0.5, opacity=0.4).add_to(fg)
+        for y in la[::1]:
+            folium.PolyLine([(y, lo.min()), (y, lo.max())], color="#555", weight=0.5, opacity=0.4).add_to(fg)
+        fg.add_to(m)
+    folium.LayerControl(collapsed=False).add_to(m)
+    return m
 
 
 def features(chosen, name="explorer_features"):
@@ -211,10 +264,10 @@ def controls(sel, on_change):
 def events():
     """Every precipitation event of the three winters from the METAR class (the paper's catalogue): start / end
     (UTC), hours, kind (rain, mixed, warm snow, cold snow), mean temperature and wet-bulb, gauge total (mm, the
-    median of the ASOS gauges with data in the event, liquid equivalent; NYC and LGA have no 1-min precipitation
-    in 2026), the data era (1-min or polled) and the radar day if there is one."""
+    median of the ASOS gauges with data in the event, liquid equivalent; days a gauge disagrees with its GHCN daily
+    total are left out, pipeline.gauge_minutes), the data era (1-min or polled) and the radar day if there is one."""
     ev = om_.paper_events().copy()
-    g = om_.asos_frame(ev.start.min(), ev.end.max(), list(P.GAUGES), "rainfall_amount")
+    g = P.gauge_minutes(ev.start.min(), ev.end.max())                      # checked per day against GHCN
     tot = [g.loc[r.start:r.end].sum(min_count=60) for r in ev.itertuples()]   # stations with >= 1 h of minutes
     ev["gauge_mm"] = [float(t.median()) if t.notna().any() else np.nan for t in tot]
     ev["gauges"] = [", ".join(t.dropna().index) for t in tot]

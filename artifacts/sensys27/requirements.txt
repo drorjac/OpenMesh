@@ -15,6 +15,9 @@ ipykernel==7.4.0
 # JupyterLab and the widgets of 02_openmesh_explorer (optional for the headless run)
 jupyterlab==4.6.5
 ipywidgets==8.1.9
+# the interactive map (folium) and the street tiles of the zoom map (contextily; fetched online)
+folium==0.20.0
+contextily==1.7.1
 # used by the OpenMesh record's own tools (rain along the links, rolling medians) and pipeline.py (distances)
 poligrain==0.3.1
 bottleneck==1.6.0
