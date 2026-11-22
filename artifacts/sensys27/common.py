@@ -1,4 +1,4 @@
-"""Shared by both notebooks: paths, the Zenodo download (by DOI, md5 checked) and the results table.
+"""Shared by all notebooks: paths, the Zenodo download (by DOI, md5 checked) and the results table.
 
     fetch("openmesh")   # -> <cache>/openmesh-2.1.0   OpenMesh v2.1.0 (NYC Mesh links + weather), 605 MB
     fetch("cosmos")     # -> <cache>/COSMOS_Dataset   COSMOS testbed experiments under snow, 28 MB
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent             # artifacts/sensys27/
+ROOT = Path(__file__).resolve().parent             # the artifact folder
 FIG = ROOT / "figures"                             # every figure and results table goes here
 DATA = ROOT / "data"                               # the series OpenMesh 2.1.0 lacks, and the paper's Fig 15 selection
 

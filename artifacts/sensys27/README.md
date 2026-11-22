@@ -6,7 +6,11 @@ data. Every record is downloaded by DOI on the first run and checked against a p
 this repository are the small files of `data/` (about 3 MB, described below).
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
-Badges sought: Artifacts Available, Artifacts Functional, Results Reproduced.
+Badges sought: Artifacts Available, Artifacts Evaluated - Functional. The notebooks recompute key numbers of the
+paper from the public records and compare each with the paper's value and tolerance (`figures/results_*.csv`). This
+shows that the artifact produces the paper's results and how to work with the data; it is not a claim for the Results
+Reproduced badge (some inputs cannot be redistributed, Sec. 6 is not included, and 5 values differ on OpenMesh 2.1.0,
+as explained below).
 
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
@@ -22,6 +26,9 @@ cd artifacts/sensys27
 pip install -r requirements.txt          # Python 3.11
 ./run_all.sh                             # all four notebooks, headless; or open them in Jupyter and run all cells
 ```
+
+The native install needs Linux or macOS 14 or newer (some pinned packages have no wheels for older macOS); otherwise
+use Docker, the reference environment.
 
 With Docker:
 
@@ -53,7 +60,7 @@ and snow). They are not part of the paper's checks and run as they are, from tha
 
 | | |
 |---|---|
-| Run time | natively `01_experiments` 20 s, `02_openmesh_analysis` 4-6 min, `03_methods` 4-5 min, `04_reuse` 1-2 min. In Docker (4 CPUs, 8 GB): build 2 min, run 11 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
+| Run time | natively `01_experiments` 20 s (the first run also downloads the records, about 5 min, so it looks idle for a while), `02_openmesh_analysis` 4-6 min, `03_methods` 4-5 min, `04_reuse` 1-2 min. In Docker (4 CPUs, 8 GB): build 2 min, run 11 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
 | Memory | about 5 GB at the peak (`02_openmesh_analysis`). With Docker, give the engine 8 GB: Docker Desktop, Settings > Resources; Colima, `colima start --memory 8` |
 | Network | only for the downloads; the map's basemap tiles are fetched only if `contextily` is installed (optional) |
