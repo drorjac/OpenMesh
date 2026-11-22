@@ -12,10 +12,13 @@ nbformat==5.11.1
 nbconvert==7.17.1
 nbclient==0.11.0
 ipykernel==7.4.0
-# used by the OpenMesh record's own tools (rain along the links, rolling medians), notebook 02 section X
+# JupyterLab and the widgets of 02_openmesh_explorer (optional for the headless run)
+jupyterlab==4.6.5
+ipywidgets==8.1.9
+# used by the OpenMesh record's own tools (rain along the links, rolling medians) and pipeline.py (distances)
 poligrain==0.3.1
 bottleneck==1.6.0
-# OpenSense methods (wet / dry, baseline, wet antenna, k-R), notebook 03
+# OpenSense methods (wet / dry, baseline, wet antenna, k-R, IDW), pipeline.py
 pycomlink==0.6.0
-# OpenSense PWS checks (faulty zeros, high influx, station outlier), notebook 04
+# OpenSense PWS checks (faulty zeros, high influx, station outlier), 03_storm_workflow
 pypwsqc==0.3.0

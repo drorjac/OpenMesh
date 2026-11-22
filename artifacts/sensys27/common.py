@@ -8,8 +8,7 @@ Cache folder: $SENSYS27_CACHE, else ./cache/ (git-ignored). Have the zip already
 (md5-checked, unpacked, not downloaded). Unpacked already? Set OPENMESH_DATA / COSMOS_DATA to the folder (used as is).
 A record not yet published (draft) is read with ZENODO_TOKEN.
 
-check() records one reproduced number next to the paper's value: pass (within the tolerance), DIFF (outside it) or
-info (no paper value, or a qualitative statement); save() writes figures/results_<notebook>.csv.
+check() records one value next to the paper's value (no grading); save() writes figures/results_<notebook>.csv.
 """
 import hashlib
 import json
@@ -181,23 +180,14 @@ ROWS = []
 
 
 def check(item, name, value, paper=None, tol=None, unit=""):
-    """Record one result. tol=0 or None means exact; paper=None means informational;
-    paper=(">=", x) or ("<=", x) checks a bound (the paper states "at least" / "at most")."""
-    if paper is None:
-        status = "info"
-    elif isinstance(paper, tuple):
-        op, x = paper
-        status = "pass" if (value >= x if op == ">=" else value <= x) else "DIFF"
-        paper = f"{op} {x:g}"
-    elif isinstance(paper, str) or isinstance(value, str):
-        status = "pass" if str(value) == str(paper) else "DIFF"
-    else:
-        status = "pass" if math.isfinite(value) and abs(value - paper) <= (tol or 0) + 1e-9 else "DIFF"
+    """Record one value next to the paper's (paper=None: no paper value; paper=(">=", x): the paper states a bound).
+    `tol` is accepted for older calls and not used: the artifact shows values, it does not grade them."""
+    if isinstance(paper, tuple):
+        paper = f"{paper[0]} {paper[1]:g}"
     ROWS[:] = [r for r in ROWS if (r["item"], r["name"]) != (item, name)]     # a re-run replaces the row
-    ROWS.append(dict(item=item, name=name, value=value, paper=paper, tolerance=tol, unit=unit, status=status))
+    ROWS.append(dict(item=item, name=name, value=value, paper=paper, unit=unit))
     fmt = lambda v: "" if v is None else (f"{v:g}" if isinstance(v, float) else str(v))
-    tol_s = "" if paper is None else ("bound" if str(paper)[:1] in "<>" else "exact" if not tol else f"±{tol:g}")
-    print(f"{item:4s} {name:50s} {fmt(value):>12s} {unit:5s} paper {fmt(paper):>12s} {tol_s:7s} {status}")
+    print(f"{item:4s} {name:50s} {fmt(value):>12s} {unit:5s}" + ("" if paper is None else f"  (paper: {fmt(paper)})"))
 
 
 def table(item=None):
@@ -206,12 +196,10 @@ def table(item=None):
 
 
 def save(name):
-    """Write figures/results_<name>.csv and print the count per status."""
+    """Write figures/results_<name>.csv: every value with the paper's value next to it."""
     FIG.mkdir(exist_ok=True)
     df = table()
     path = FIG / f"results_{name}.csv"
     df.to_csv(path, index=False)
-    n = df.status.value_counts().to_dict()
-    print(f"{path.relative_to(FIG.parent)}: {len(df)} rows, {n.get('pass', 0)} pass, {n.get('DIFF', 0)} differ, "
-          f"{n.get('info', 0)} info")
+    print(f"{path.relative_to(FIG.parent)}: {len(df)} values, {int(df.paper.notna().sum())} with a paper value")
     return df

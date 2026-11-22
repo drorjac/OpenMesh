@@ -1,4 +1,4 @@
-"""NYC Mesh link analysis (paper Sec. 3 and 5) from the OpenMesh v2.1.0 record, for 02_openmesh_analysis.ipynb.
+"""NYC Mesh link analysis (paper Sec. 3 and 5) from the OpenMesh v2.1.0 record, for 02_openmesh_explorer.ipynb (part 2).
 
     setup()               fetch the record by DOI (md5 checked) and import its reader, tools/openmesh_tools
     dataset_numbers()     A1  abstract, Sec 3, Table 2
@@ -1568,7 +1568,7 @@ def draw_link_table(t, title=None, ax=None):
 
 
 def links_from_table(df, label=None):
-    """Your own pick (rows of methods.sublinks() or sublink_meta(): cml_id, sublink_id, frequency, length) as the link
+    """Your own pick (rows of pipeline.select() or sublink_meta(): cml_id, sublink_id, frequency, length) as the link
     list the figure functions take: [("record", cml_id, sublink, label), ...]."""
     out = []
     for r in df.itertuples():

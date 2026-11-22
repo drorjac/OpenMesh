@@ -1,0 +1,553 @@
+"""The processing chain shared by 02_openmesh_explorer.ipynb and 03_storm_workflow.ipynb.
+
+    sublinks(), select(), coverage()      choose: band, frequency, area, length, data coverage, one per path
+    levels()                              read the chosen sublinks' levels (dBm) for a window
+    window_checks()                       simple quality checks per link (coverage, dry noise, stuck values, steps)
+    wet_gauges(), wet_metar(), wet_rolling_std(), nearby_wet()      wet / dry
+    baseline_*()                          rolling median, dry median, pycomlink constant, fixed pre-event
+    waa(), rain_rate(), k_R()             wet-antenna models and the k-R power law (pycomlink)
+    run()                                 the whole chain in one call: level -> wet -> baseline -> A -> WAA -> R
+    radar_on_path(), asos_rate(), pws_record(), pws_qc(), align()   the reference sensors, on the links' time grid
+    idw_map()                             a rain field from points (links, gauges, PWS) on the radar grid
+
+The OpenSense packages do the method work: pycomlink (baseline, wet antenna, k-R, IDW, nearby-link wet / dry),
+poligrain (distances, metrics) and pypwsqc (PWS checks). This module holds what several notebook cells reuse.
+Times are UTC.
+"""
+import os
+import warnings
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+os.environ.setdefault("TQDM_DISABLE", "1")              # pycomlink progress bars
+warnings.filterwarnings("ignore")
+
+import openmesh as om_
+from common import DATA, fetch
+
+# ------------------------------------------------------------------------------------------------- bands and areas
+
+BANDS = {  # name: (low MHz, high MHz, label, colour), as the paper (V-band split at 63 GHz, as the record's tools)
+    "sub6": (0, 6_000, "Sub-6 GHz", "#4C86C6"),
+    "K": (20_000, 30_000, "K-band (24 GHz)", "#2CA02C"),
+    "V-low": (57_000, 63_000, "Lower V-band", "#F28E2B"),
+    "V-high": (63_000, 71_000, "Upper V-band", "#C0392B"),
+}
+COLOR = {b: v[3] for b, v in BANDS.items()}
+LABEL = {b: v[2] for b, v in BANDS.items()}
+AREAS = {  # (lat0, lat1, lon0, lon1)
+    "NYC": (40.49, 40.92, -74.27, -73.69),
+    "Brooklyn": (40.625, 40.728, -74.025, -73.885),
+    "Manhattan": (40.70, 40.88, -74.03, -73.90),
+    "Queens": (40.54, 40.80, -73.96, -73.70),
+    "Bronx": (40.78, 40.92, -73.94, -73.75),
+}
+LAT0 = 40.7                                            # metres per degree for small NYC distances
+M_LON, M_LAT = 111_320 * np.cos(np.deg2rad(LAT0)), 110_540
+
+
+def band(freq_mhz):
+    for b, (lo, hi, *_rest) in BANDS.items():
+        if lo <= freq_mhz < hi:
+            return b
+    return None
+
+
+def _boroughs():
+    import json
+    from matplotlib.path import Path as MPath
+    g = json.load(open(DATA / "nyc_boroughs.geojson"))
+    return {f["properties"]["name"]: [MPath(np.array(p[0])) for p in f["geometry"]["coordinates"]] for f in g["features"]}
+
+
+def borough_of(lat, lon):
+    """Borough name of each point (None outside NYC), from data/nyc_boroughs.geojson."""
+    pts = np.c_[np.asarray(lon), np.asarray(lat)]
+    out = np.full(len(pts), None, dtype=object)
+    for name, polys in _boroughs().items():
+        hit = np.zeros(len(pts), bool)
+        for p in polys:
+            hit |= p.contains_points(pts)
+        out[hit & (out == None)] = name                              # noqa: E711
+    return out
+
+
+# ------------------------------------------------------------------------------------------------- choose
+
+_META = {}
+
+
+def sublinks():
+    """One row per sublink (one direction of one path at one frequency): the record's links_metadata.csv with band,
+    length in km, mid point, borough of the mid point and a key 'cml:sublink'."""
+    if "m" not in _META:
+        m = om_.sublink_meta().copy()
+        m["cml_id"] = m.cml_id.astype(str)
+        m["band"] = m.frequency.map(band)
+        m["freq_ghz"] = m.frequency / 1e3
+        m["length_km"] = m.length / 1e3
+        m["lat"] = (m.site_0_lat + m.site_1_lat) / 2
+        m["lon"] = (m.site_0_lon + m.site_1_lon) / 2
+        m["borough"] = borough_of(m.lat, m.lon)
+        m["key"] = m.cml_id + ":" + m.sublink_id.astype(str)
+        _META["m"] = m.set_index("key", drop=False)
+    return _META["m"].copy()
+
+
+@dataclass
+class Selection:
+    """What to look at. Every field is a filter on sublinks(); change any of them and call select().
+
+    bands      any of "sub6", "K", "V-low", "V-high"
+    freq_ghz   (low, high) carrier frequency
+    area       "NYC", a borough ("Brooklyn", "Manhattan", "Queens", "Bronx", "Staten Island") or (lat0, lat1, lon0, lon1)
+    length_km  (low, high) path length
+    period     (start, end) UTC: needed for min_coverage
+    min_coverage  share of 10-min steps with a value in `period`
+    one_per_path  keep one sublink per path (the one with the most data, then the highest frequency)
+    """
+    bands: tuple = ("sub6", "K", "V-low", "V-high")
+    freq_ghz: tuple = (0.0, 100.0)
+    area: object = "NYC"
+    length_km: tuple = (0.0, 20.0)
+    period: tuple = None
+    min_coverage: float = 0.0
+    one_per_path: bool = True
+
+    def box(self):
+        if isinstance(self.area, (tuple, list)):
+            return tuple(self.area)
+        if self.area in AREAS:
+            return AREAS[self.area]
+        m = sublinks()
+        q = m[m.borough == self.area]
+        return (q.lat.min() - 0.01, q.lat.max() + 0.01, q.lon.min() - 0.01, q.lon.max() + 0.01)
+
+
+def select(sel: Selection):
+    """The sublinks that pass the selection (DataFrame, index 'cml:sublink'), with a coverage column if a period is set."""
+    m = sublinks()
+    q = m[m.band.isin(sel.bands) & m.freq_ghz.between(*sel.freq_ghz) & m.length_km.between(*sel.length_km)]
+    if isinstance(sel.area, str) and sel.area not in ("NYC",) and sel.area not in AREAS:
+        q = q[q.borough == sel.area]
+    elif sel.area != "NYC":
+        lat0, lat1, lon0, lon1 = sel.box()
+        q = q[q.lat.between(lat0, lat1) & q.lon.between(lon0, lon1)]
+    q = q.copy()
+    if sel.period is not None:
+        q["coverage"] = coverage(q, *sel.period)
+        q = q[q.coverage >= sel.min_coverage]
+    if sel.one_per_path:
+        by = ["coverage", "frequency"] if "coverage" in q else ["frequency"]
+        q = q.sort_values(by, ascending=False).drop_duplicates("cml_id")
+    return q.sort_values(["band", "cml_id"])
+
+
+def coverage(meta, start, end):
+    """Share of 10-min steps with a value (rsl, else rsl_avg), per sublink of `meta`, in [start, end) UTC."""
+    ds = om_.om.open_links()
+    x = om_.fill(ds[["rsl", "rsl_avg"]].sel(cml_id=sorted(set(meta.cml_id)), time=slice(start, end)).load())
+    if x.sizes["time"] == 0:                                  # no stamps at all in the window
+        return pd.Series(0.0, index=meta.index)
+    lv = x.rsl.fillna(x.rsl_avg).resample(time="10min").mean()
+    share = lv.notnull().mean("time").to_pandas()            # cml_id x sublink_id
+    share.index = share.index.astype(str)
+    return pd.Series([float(share.loc[c, s]) for c, s in zip(meta.cml_id, meta.sublink_id)], index=meta.index)
+
+
+# ------------------------------------------------------------------------------------------------- read
+
+_LEVEL = {}
+
+
+def levels(chosen, start, end):
+    """The level (dBm) of every chosen sublink in [start, end): rsl in the 1-min era, else rsl_avg (the network's
+    polling interval). DataFrame time x key. Cached per (window, sublinks)."""
+    keys = tuple(chosen.index)
+    k = (str(start), str(end), keys)
+    if k not in _LEVEL:
+        ds = om_.om.open_links()
+        cml = sorted(set(chosen.cml_id))
+        x = om_.fill(ds[["rsl", "rsl_avg"]].sel(cml_id=cml, time=slice(start, pd.Timestamp(end) - pd.Timedelta("1s")))
+                     .load())
+        lv = x.rsl.fillna(x.rsl_avg)
+        lv = lv.assign_coords(cml_id=lv.cml_id.astype(str))
+        out = {key: lv.sel(cml_id=c, sublink_id=s).to_series() for key, c, s in zip(keys, chosen.cml_id, chosen.sublink_id)}
+        df = pd.DataFrame(out)
+        _LEVEL[k] = df.dropna(how="all")
+    return _LEVEL[k]
+
+
+def raw(cml, sub, start, end):
+    """The record's three level variables of one sublink (DataFrame, UTC): rsl, rsl_avg, rsl_max."""
+    ds = om_.om.open_links()
+    x = ds[["rsl", "rsl_avg", "rsl_max"]].sel(cml_id=[str(cml)], sublink_id=[sub], time=slice(start, end)).load()
+    x = om_.fill(x).isel(cml_id=0, sublink_id=0)
+    return x.to_dataframe()[["rsl", "rsl_avg", "rsl_max"]]
+
+
+def step_of(index):
+    """The typical time step of an index (1 min in the 1-min era, about 6 min when polled)."""
+    d = pd.Series(index).diff().dropna()
+    return d.median() if len(d) else pd.Timedelta("1min")
+
+
+# ------------------------------------------------------------------------------------------------- checks
+
+def window_checks(lv, wet, min_cover=0.9, max_dry_std=1.5, stuck_hours=6, max_step=6.0):
+    """Simple checks of every link in a window (lv: time x key; wet: boolean Series on lv.index).
+    coverage: share of stamps with a value; dry_std: scatter (dB) of the dry stamps around their 1-h median;
+    stuck_h: longest run (h) of one unchanged value; step_db: jump of the dry median between the first and the last
+    third of the window (e.g. an antenna re-aligned). One row per link, a column per failed check, and 'kept'."""
+    step = step_of(lv.index)
+    dry = lv[~wet.reindex(lv.index).fillna(True).values]
+    noise = (dry - dry.rolling("1h", min_periods=3).median()).std()
+    same = lv.diff().eq(0) & lv.notna()
+    runs = {}
+    for c in lv:
+        g = (~same[c]).cumsum()
+        runs[c] = same[c].groupby(g).sum().max() * step / pd.Timedelta("1h")
+    third = max(len(dry) // 3, 1)
+    jump = (dry.iloc[-third:].median() - dry.iloc[:third].median()).abs()
+    t = pd.DataFrame({"coverage": lv.notna().mean(), "dry_std": noise, "stuck_h": pd.Series(runs), "step_db": jump})
+    t["low coverage"] = t.coverage < min_cover
+    t["noisy when dry"] = t.dry_std > max_dry_std
+    t["stuck value"] = t.stuck_h >= stuck_hours
+    t["level step"] = t.step_db > max_step
+    t["kept"] = ~t[["low coverage", "noisy when dry", "stuck value", "level step"]].any(axis=1)
+    return t
+
+
+# ------------------------------------------------------------------------------------------------- reference sensors
+
+GAUGES = ("NYC", "LGA", "JFK", "EWR", "TEB")
+
+
+def asos_rate(start, end, ids=GAUGES, freq="15min"):
+    """ASOS 1-min precipitation summed to `freq`, in mm/h (DataFrame time x station; liquid equivalent in snow)."""
+    g = om_.asos_frame(start, end, list(ids), "rainfall_amount")
+    return g.resample(freq, label="right", closed="right").sum(min_count=1) * (pd.Timedelta("1h") / pd.Timedelta(freq))
+
+
+def nearest(points, lat, lon):
+    """The nearest row of `points` (lat / lon columns) to a point, with its distance in km."""
+    d = np.hypot((points.lat - lat) * M_LAT, (points.lon - lon) * M_LON) / 1e3
+    i = d.idxmin()
+    return i, float(d[i])
+
+
+def metar_class(start, end):
+    """The paper's precipitation class from METAR (dry / rain / mixed / snow), 10-min steps."""
+    return om_.city_phase().loc[start:end]
+
+
+def radar_days():
+    """The record's ten radar days: (kind, day) pairs."""
+    d = fetch("openmesh") / "data" / "weather" / "radar"
+    out = []
+    for f in sorted(d.glob("openmesh_radar_*.nc")):
+        parts = f.stem.split("_")
+        if parts[2] in ("rain", "snow"):
+            out.append((parts[2], parts[3]))
+    return out
+
+
+def radar_day(kind, day):
+    return om_.om.io.radar(kind, day)
+
+
+def radar_on_path(r, row, var="rainfall_amount_15min"):
+    """A radar field averaged over the grid cells the path crosses (the record's analysis.radar_along_link), mm/h."""
+    from openmesh_tools import analysis
+    da = r[var].rename({[d for d in r[var].dims if d.startswith("time")][0]: "time"})
+    s = analysis.radar_along_link(da, row.site_0_lat, row.site_0_lon, row.site_1_lat, row.site_1_lon)
+    per_h = {"rainfall_amount_15min": 4.0, "rainfall_amount_1h": 1.0}.get(var, 1.0)
+    return s * per_h
+
+
+def kokx_class_on_path(day, kind, row):
+    """KOKX hydrometeor class (NOAA HHC codes) along the path: the most frequent code per stamp."""
+    k = om_.om.io.radar_kokx(kind, day).hydrometeor_class
+    tdim = [d for d in k.dims if d.startswith("time")][0]
+    lats = np.linspace(row.site_0_lat, row.site_1_lat, 15)
+    lons = np.linspace(row.site_0_lon, row.site_1_lon, 15)
+    v = np.stack([k.sel(lat=a, lon=b, method="nearest").values for a, b in zip(lats, lons)], axis=1)
+    mode = [pd.Series(r[(r != 255) & np.isfinite(r)]).mode().iloc[0] if ((r != 255) & np.isfinite(r)).any() else np.nan
+            for r in v]
+    return pd.Series(mode, index=pd.DatetimeIndex(k[tdim].values))
+
+
+HHC = {10: "biological", 20: "ground clutter", 30: "ice crystals", 40: "dry snow", 50: "wet snow",
+       60: "light/moderate rain", 70: "heavy rain", 80: "big drops", 90: "graupel", 100: "hail/rain", 110: "large hail",
+       120: "giant hail", 140: "unknown", 150: "range folded"}
+
+
+# ------------------------------------------------------------------------------------------------- wet / dry
+
+def wet_gauges(index, start, end, ids=("NYC", "LGA", "JFK"), pad="1h"):
+    """Wet where any ASOS gauge reports precipitation, widened by `pad` on both sides."""
+    r = om_.asos_frame(start, end, list(ids), "rainfall_amount").max(axis=1)
+    w = (r > 0).astype(float).rolling(pad, center=True, min_periods=1).max() > 0
+    return w.reindex(index, method="nearest", tolerance=pd.Timedelta("10min")).fillna(False).astype(bool)
+
+
+def wet_metar(index):
+    """The paper's wet steps: the METAR / SPECI class at LGA, JFK (and NYC from July 2024) is rain, mixed or snow,
+    widened by 1 h."""
+    return om_.wet_mask().reindex(index, method="ffill").fillna(False).astype(bool)
+
+
+def rolling_std(level, window="60min"):
+    return level.rolling(window, center=True, min_periods=5).std()
+
+
+def wet_rolling_std(level, window="60min", threshold=0.8):
+    """Schleiss and Berne (2010): wet where the rolling standard deviation of the level exceeds `threshold` (dB)."""
+    return rolling_std(level, window) > threshold
+
+
+def nearby_wet(start, end, radius=15, min_links=3, min_cover=0.8):
+    """pycomlink's nearby-link wet / dry (Overeem et al. 2016) on every path's top radio with 1-min data (to Apr
+    2025): 15-min minimum level, gaps of up to 1 h filled. Returns (wet DataFrame time x cml_id, number of paths)."""
+    from pycomlink.processing.wet_dry.nearby_wetdry import nearby_wetdry, calc_distance_between_cml_endpoints
+    ds = om_.om.open_links()
+    x = om_.fill(om_.om.io.select_top(ds.rsl.sel(time=slice(start, end))).load())
+    pmin = x.resample(time="15min").min()
+    pmin = pmin.where(pmin.notnull().mean("time") > min_cover, drop=True).interpolate_na("time", limit=4)
+    pmin = pmin.assign_coords(length=pmin.length / 1000)                  # the method expects km
+    c = pmin.cml_id
+    dist = calc_distance_between_cml_endpoints(cml_ids=c.values, site_a_latitude=ds.site_0_lat.sel(cml_id=c),
+                                               site_a_longitude=ds.site_0_lon.sel(cml_id=c),
+                                               site_b_latitude=ds.site_1_lat.sel(cml_id=c),
+                                               site_b_longitude=ds.site_1_lon.sel(cml_id=c))
+    wet, _ = nearby_wetdry(pmin.transpose("cml_id", "time"), dist, radius=radius, min_links=min_links)
+    return (wet.to_pandas().T > 0), int(c.size)
+
+
+def scores(flag, ref):
+    """Hit rate, false-alarm ratio and accuracy of a wet flag against a reference wet flag (aligned on time)."""
+    j = pd.concat([flag.astype(bool), ref.astype(bool)], axis=1, join="inner").dropna()
+    f, r = j.iloc[:, 0], j.iloc[:, 1]
+    tp, fp, fn, tn = (f & r).sum(), (f & ~r).sum(), (~f & r).sum(), (~f & ~r).sum()
+    return dict(hit_rate=tp / max(tp + fn, 1), false_alarm_ratio=fp / max(tp + fp, 1),
+                accuracy=(tp + tn) / max(len(j), 1), wet_share_ref=r.mean(), wet_share_flag=f.mean())
+
+
+# ------------------------------------------------------------------------------------------------- baselines
+
+def baseline_rolling(level, window="24h"):
+    """Centred rolling median of all stamps (the record's simple proxy): needs no wet / dry, but a long event pulls
+    it down."""
+    return level.rolling(window, center=True, min_periods=10).median()
+
+
+def baseline_dry_median(level, wet, window="6h", hold="72h"):
+    """Median of the dry stamps of the past `window`, held through wet spells (at most `hold`)."""
+    ok = (~wet.reindex(level.index).fillna(False)) & level.notna()
+    med = level.where(ok).rolling(window, min_periods=3).median().where(ok)
+    return med.ffill(limit=max(1, int(pd.Timedelta(hold) / step_of(level.index))))
+
+
+def baseline_constant(level, wet, n_last=30):
+    """pycomlink's baseline_constant: the mean of the last `n_last` dry values, held through each wet spell."""
+    from pycomlink.processing.baseline import baseline_constant as bc
+    w = wet.reindex(level.index).fillna(False).values
+    return pd.Series(bc(level.ffill().bfill().values.astype(float), w, n_average_last_dry=n_last), index=level.index)
+
+
+def baseline_pre_event(level, t0, pre="12h"):
+    """One number: the median level of the `pre` hours before the event starts (the paper's Fig 14). Unlike a
+    moving baseline it does not follow a link that stays low after the event."""
+    return level.loc[pd.Timestamp(t0) - pd.Timedelta(pre):pd.Timestamp(t0)].median()
+
+
+BASELINES = {"rolling": baseline_rolling, "dry_median": baseline_dry_median, "constant": baseline_constant}
+
+
+def event_block(start, end, after, gap="3h"):
+    """Start and end (UTC) of the first precipitation block at the ASOS gauges after `after`: 10-min steps with
+    precipitation at any gauge, ending at the first dry gap longer than `gap`."""
+    g = asos_rate(start, end, freq="10min").max(axis=1)
+    w = g[g > 0].loc[after:]
+    cut = w.index[(w.index.to_series().diff() > pd.Timedelta(gap)).values]
+    t1 = w.index[w.index < cut[0]][-1] if len(cut) else w.index[-1]
+    return w.index[0] - pd.Timedelta("10min"), t1
+
+
+def recovery_hours(A, end, within=1.0, hold="30min"):
+    """Hours after `end` until the attenuation A stays below `within` dB for `hold`; NaN if it never does."""
+    a = A.loc[pd.Timestamp(end):]
+    if a.empty:
+        return np.nan
+    n = max(1, int(pd.Timedelta(hold) / step_of(a.index)))
+    good = (a < within).astype(float).rolling(n, min_periods=n).min() == 1
+    if not good.any():
+        return np.nan
+    t = good.idxmax() - pd.Timedelta(hold)
+    return max(0.0, (t - pd.Timestamp(end)) / pd.Timedelta("1h"))
+
+
+# ------------------------------------------------------------------------------------------------- wet antenna, k-R
+
+def _pol(row):
+    return "V" if str(row.polarization).lower().startswith("v") else "H"
+
+
+def k_R(f_ghz, pol="V"):
+    """The ITU-R P.838 coefficients (a, b) of A = a R^b L at f_ghz (pycomlink)."""
+    from pycomlink.processing.k_R_relation import a_b
+    a, b = a_b(f_GHz=f_ghz, pol=pol, approx_type="ITU_2005")
+    return float(np.ravel(a)[0]), float(np.ravel(b)[0])
+
+
+def waa(A, row, model, level=None, baseline=None, wet=None, waa_max=2.0, tau="15min"):
+    """The wet-antenna attenuation (dB) to remove from A, by a pycomlink model:
+    'leijnse'  Leijnse et al. (2008): a water film on the radome, from A itself, frequency and length;
+    'pastorek' Pastorek et al. (2021): an empirical saturating curve of A (A_max 14 dB, zeta 0.55, d 0.1);
+    'schleiss' Schleiss et al. (2013): grows during each wet spell up to waa_max, time constant tau (needs level,
+    baseline and wet)."""
+    from pycomlink.processing import wet_antenna as w
+    a = np.clip(np.asarray(A, float), 0, None)
+    f, L, pol = row.frequency * 1e6, row.length / 1e3, _pol(row)
+    if model == "leijnse":
+        out = w.waa_leijnse_2008_from_A_obs(a, f, pol, L)
+    elif model == "pastorek":
+        out = w.waa_pastorek_2021_from_A_obs(a, f, pol, L)
+    elif model == "schleiss":
+        dt = step_of(A.index) / pd.Timedelta("1min")
+        # pycomlink works on the loss (tx - rx), so the received level and its baseline enter with a minus sign
+        out = w.waa_schleiss_2013(-level.ffill().bfill().values.astype(float), -baseline.ffill().bfill().values.astype(float),
+                                  wet.reindex(A.index).fillna(False).values, waa_max=waa_max, delta_t=dt,
+                                  tau=pd.Timedelta(tau) / pd.Timedelta("1min"))
+    else:
+        raise ValueError(model)
+    return pd.Series(np.clip(np.nan_to_num(out), 0, None), index=A.index)
+
+
+def rain_rate(A, row):
+    """Rain rate (mm/h) from attenuation A (dB, wet antenna already removed): R = (A / (a L))^(1/b), the ITU-R
+    power law (pycomlink calc_R_from_A); below 0.1 mm/h counts as 0."""
+    from pycomlink.processing import k_R_relation
+    a = np.clip(np.asarray(A, float), 0, None)
+    r = k_R_relation.calc_R_from_A(np.nan_to_num(a), row.length / 1e3, f_GHz=row.frequency / 1e3, pol=_pol(row),
+                                   R_min=0.1)
+    return pd.Series(r, index=A.index).where(pd.Series(np.isfinite(np.asarray(A, float)), index=A.index))
+
+
+@dataclass
+class Result:
+    """The steps of run(), each a DataFrame time x key."""
+    level: pd.DataFrame
+    wet: pd.DataFrame
+    baseline: pd.DataFrame
+    A: pd.DataFrame
+    waa: pd.DataFrame
+    R: pd.DataFrame
+    settings: dict = field(default_factory=dict)
+
+    def totals(self, start=None, end=None):
+        """Rain total (mm) per link in [start, end)."""
+        r = self.R.loc[start:end]
+        return r.sum() * step_of(r.index) / pd.Timedelta("1h")
+
+
+def run(chosen, start, end, wet="gauges", baseline="dry_median", waa_model=None, step=None, rain_only_wet=True, **kw):
+    """The chain on every chosen sublink in [start, end):
+    level -> wet / dry (gauges | metar | rolling_std) -> baseline (rolling | dry_median | constant)
+    -> attenuation A = baseline - level (>= 0) -> wet-antenna term (None | leijnse | pastorek | schleiss)
+    -> rain rate R by the k-R power law. step: resample the level first (e.g. "10min"), else the native step."""
+    lv = levels(chosen, start, end)
+    if step:
+        lv = lv.resample(step).mean()
+    out = {k: {} for k in ("wet", "baseline", "A", "waa", "R")}
+    flag_g = wet_gauges(lv.index, start, end) if wet == "gauges" else None
+    flag_m = wet_metar(lv.index) if wet == "metar" else None
+    for key in lv:
+        x = lv[key]
+        w = flag_g if wet == "gauges" else flag_m if wet == "metar" else wet_rolling_std(x, threshold=kw.get("std_threshold", 0.8))
+        b = BASELINES[baseline](x, w) if baseline != "rolling" else baseline_rolling(x)
+        A = (b - x).clip(lower=0)
+        row = chosen.loc[key]
+        term = waa(A, row, waa_model, level=x, baseline=b, wet=w) if waa_model else A * 0
+        Ac = (A - term).clip(lower=0)
+        if rain_only_wet:
+            Ac = Ac.where(w.reindex(Ac.index).fillna(False), 0.0).where(x.notna())
+        out["wet"][key], out["baseline"][key], out["A"][key], out["waa"][key] = w, b, A, term
+        out["R"][key] = rain_rate(Ac, row)
+    df = {k: pd.DataFrame(v) for k, v in out.items()}
+    return Result(level=lv, **df, settings=dict(wet=wet, baseline=baseline, waa=waa_model, step=step))
+
+
+# ------------------------------------------------------------------------------------------------- PWS
+
+def pws_record():
+    """The OpenMesh PWS record (Zenodo, by DOI, md5-checked): every station's 5-min rain (mm) as one Dataset
+    (id x time) with lon / lat and metre coordinates x / y."""
+    import netCDF4
+    f = fetch("pws") / "pws_wu_os.nc"
+    with netCDF4.Dataset(f) as n:                       # closed before xarray opens the groups (HDF5 handles)
+        groups = list(n.groups)
+    parts = []
+    for g in groups:
+        with xr.open_dataset(f, group=g) as q:
+            q = q[["rainfall_amount"]].load()
+        s = q.rainfall_amount.isel(id=0).to_series().resample("5min").sum(min_count=1)
+        parts.append(xr.DataArray(s.values[None, :], dims=("id", "time"),
+                                  coords=dict(id=[g], time=s.index.values, lon=("id", q.lon.values),
+                                              lat=("id", q.lat.values))))
+    ds = xr.concat(parts, "id", join="outer").to_dataset(name="rainfall")
+    return ds.assign_coords(x=("id", ds.lon.values * M_LON), y=("id", ds.lat.values * M_LAT))
+
+
+def pws_qc(ds, max_distance=10e3):
+    """The OpenSense PWS checks (pypwsqc, after de Vos et al. 2019): faulty zeros (FZ), high influx (HI) and station
+    outlier (SO), each against the stations within `max_distance`. Flag 1 = failed, 0 = passed, -1 = not evaluated."""
+    import poligrain as plg
+    import pypwsqc.flagging as fl
+    dm = plg.spatial.calc_point_to_point_distances(ds, ds)
+    q = fl.fz_filter(ds.copy(), nint=6, n_stat=5, distance_matrix=dm, max_distance=max_distance)
+    q = fl.hi_filter(q, hi_thres_a=0.4, hi_thres_b=10, nint=6, n_stat=5, distance_matrix=dm, max_distance=max_distance)
+    q = fl.so_filter(q, evaluation_period=8064, mmatch=200, gamma=0.15, n_stat=5, distance_matrix=dm,
+                     max_distance=max_distance)
+    return q
+
+
+def pws_points(ds):
+    return pd.DataFrame({"lat": ds.lat.values, "lon": ds.lon.values}, index=ds.id.values)
+
+
+# ------------------------------------------------------------------------------------------------- alignment, maps
+
+def align(series, freq="15min"):
+    """Put several rain series (mm/h, any step) on one time grid: the mean rate over each `freq` interval, labelled
+    by its end (as the radar's and the gauges' accumulations). dict name -> Series; returns a DataFrame."""
+    return pd.DataFrame({k: s.resample(freq, label="right", closed="right").mean() for k, s in series.items()})
+
+
+def idw_map(lat, lon, values, grid_lat, grid_lon, nnear=8, p=2, max_km=5.0):
+    """Inverse-distance-weighted field (pycomlink IdwKdtreeInterpolator) from point values onto a lat / lon grid,
+    in metres; cells farther than max_km from every point stay empty."""
+    from pycomlink.spatial.interpolator import IdwKdtreeInterpolator
+    v = np.asarray(values, float)
+    ok = np.isfinite(v)
+    x, y = np.asarray(lon)[ok] * M_LON, np.asarray(lat)[ok] * M_LAT
+    gx, gy = np.meshgrid(np.asarray(grid_lon) * M_LON, np.asarray(grid_lat) * M_LAT)
+    f = IdwKdtreeInterpolator(nnear=min(nnear, ok.sum()), p=p, exclude_nan=True, max_distance=max_km * 1e3)
+    z = f(x=x, y=y, z=v[ok], xgrid=gx, ygrid=gy)
+    return xr.DataArray(np.asarray(z).reshape(gx.shape), dims=("lat", "lon"), coords=dict(lat=grid_lat, lon=grid_lon))
+
+
+def path_points(chosen, values, n=5):
+    """Spread each path's value over n points along the path (for maps from path averages)."""
+    rows = []
+    for key, r in chosen.iterrows():
+        if key not in values.index or not np.isfinite(values[key]):
+            continue
+        for t in np.linspace(0, 1, n):
+            rows.append((r.site_0_lat + t * (r.site_1_lat - r.site_0_lat), r.site_0_lon + t * (r.site_1_lon - r.site_0_lon),
+                         float(values[key])))
+    return pd.DataFrame(rows, columns=["lat", "lon", "value"])
