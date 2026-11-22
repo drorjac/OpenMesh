@@ -145,8 +145,9 @@ No comparison with the paper; the methods from the OpenSense packages
 1. *pick storms*: every candidate event by size, radar day, PWS period, data era and the K / V links with data;
    a rain storm (23 Mar 2024), a wet-snow day (13 Feb 2024) and a cold snow (25 Jan 2026);
 2. *labels from METAR*: decoding the present-weather codes (phase, intensity), wet vs dry snow by the wet-bulb
-   temperature (Stull 2011, threshold -2 °C), the 10-min label series and its intervals, the distance from the paths to
-   the METAR stations and how often the stations agree;
+   temperature (Stull 2011, threshold -2 °C), the 10-min label series and its intervals, the paper's operational classes
+   (dry, rain, mixed, wet / dry snow) over three winters, the distance from the paths to the METAR stations and how often
+   the stations agree;
 3. *links for the storm*: four checks (coverage, noise when dry, stuck values, level steps), kept and left out;
 4. *the storm across the network* (median attenuation per band, every V-band path) and on one path, both directions;
 5. *the chain*, $P_{rx} = B - A_{rain} - A_{wa} - \epsilon$ with $A_{rain} \approx a R^b L$: wet / dry (gauges, METAR,
@@ -157,7 +158,7 @@ No comparison with the paper; the methods from the OpenSense packages
 6. *sensors side by side*: what each sensor measures, where and when; the radar cells a path crosses, the nearest
    gauge and PWS, and all of them on one 15-min grid;
 7. *PWS*: the OpenSense checks (faulty zeros, high influx, station outlier) and whether they help;
-8. *rain against radar, gauges and PWS*: totals by path length, time series, and hour-by-hour scatters between all the sensors (poligrain metrics);
+8. *rain against radar, gauges and PWS*: totals by path length, time series, and hour-by-hour scatters of the references against each other (poligrain metrics);
 9. *rain maps*: hourly and storm-total fields from the radar, the links (IDW along the chosen paths) and the checked
    PWS, and links minus radar;
 10. *snow*: the chain on wet snow (METAR and KOKX hydrometeor class along a path), detection and false alarms in rain

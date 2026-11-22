@@ -655,10 +655,22 @@ def metar_reports(start, end, stations=METAR_STATIONS):
 TWB_DRY = -2.0      # deg C: snow at or below this wet-bulb is called dry (the paper's cold-snow threshold, Sec 5.3)
 
 
-def label_grid(reports, step="10min", valid="70min"):
+OPERATIONAL = {"dry": "dry", "drizzle": "rain", "rain": "rain", "unknown": "mixed", "freezing": "mixed",
+               "ice pellets": "mixed", "mixed": "mixed", "wet snow": "wet snow", "dry snow": "dry snow"}
+NYC_FROM = pd.Timestamp("2024-07-01")   # the paper's airport set: LGA, JFK; NYC (Central Park) from July 2024
+
+
+def operational(labels):
+    """The paper's operational classes (Sec 3): dry, rain, mixed (rain-snow mixtures, freezing precipitation, ice
+    pellets), and snow split at T_w = -2 deg C into wet and dry snow."""
+    return labels.map(OPERATIONAL)
+
+
+def label_grid(reports, step="10min", valid="70min", paper_stations=True):
     """Labels on a regular grid: for each station the latest report within `valid` before the end of each step
     (as the paper: 10-min steps, 70 min), then the city label = the most severe of the stations (SEVERITY: snow >
-    mixed > ice > freezing > rain > drizzle > dry). Returns (per-station DataFrame, city Series)."""
+    mixed > ice > freezing > rain > drizzle > dry). paper_stations: NYC only from July 2024, as the paper.
+    Returns (per-station DataFrame, city Series)."""
     t0, t1 = reports.time.min().floor(step), reports.time.max().ceil(step)
     ends = pd.DataFrame({"t": pd.date_range(t0, t1, freq=step) + pd.Timedelta(step)})
     per = {}
@@ -667,6 +679,8 @@ def label_grid(reports, step="10min", valid="70min"):
                           left_on="t", right_on="t_rep", direction="backward")
         per[s] = x.phase.where((x.t - x.t_rep) <= pd.Timedelta(valid)).values
     per = pd.DataFrame(per, index=ends.t - pd.Timedelta(step))
+    if paper_stations and "NYC" in per:
+        per.loc[per.index < NYC_FROM, "NYC"] = np.nan
     sev = per.apply(lambda c: c.map(SEVERITY))
     inv = {v: k for k, v in SEVERITY.items()}
     return per, sev.max(axis=1).map(inv)
