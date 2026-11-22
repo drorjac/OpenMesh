@@ -111,30 +111,51 @@ def file_url(key):
     raise FileNotFoundError(f"{r['file']} is not in Zenodo record {rid} ({r['doi']})")
 
 
-def download(key, dest):
-    """Stream the record's zip to `dest`, resuming a partial download (.part)."""
+def download(key, dest, attempts=6):
+    """Stream the record's zip to `dest`. Zenodo sometimes closes a long stream early without an error, so the
+    download resumes (HTTP Range) from the size already on disk until the file has the record's size; only then is
+    the .part file renamed. Raises after `attempts` tries."""
     r = RECORDS[key]
     dest = Path(dest)
     part = dest.with_suffix(dest.suffix + ".part")
     url, token = file_url(key)
-    have = part.stat().st_size if part.exists() else 0
-    hdr = dict(UA, **({"Range": f"bytes={have}-"} if have else {}), **({"Authorization": f"Bearer {token}"} if token else {}))
-    print(f"downloading {r['file']} ({r['size'] / 1e6:.0f} MB) from https://doi.org/{r['doi']}"
-          + (f", resuming at {have / 1e6:.0f} MB" if have else ""), flush=True)
-    with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=120) as resp:
-        mode = "ab" if have and resp.status == 206 else "wb"
-        with open(part, mode) as f:
-            done = have if mode == "ab" else 0
-            nxt = done + 50e6
-            while True:
-                b = resp.read(1 << 20)
-                if not b:
-                    break
-                f.write(b)
-                done += len(b)
-                if done >= nxt:
-                    print(f"  {done / 1e6:.0f} / {r['size'] / 1e6:.0f} MB", flush=True)
-                    nxt += 50e6
+    for attempt in range(1, attempts + 1):
+        have = part.stat().st_size if part.exists() else 0
+        if have > r["size"]:                              # a corrupt leftover: start again
+            part.unlink()
+            have = 0
+        if have == r["size"]:
+            break
+        hdr = dict(UA, **({"Range": f"bytes={have}-"} if have else {}),
+                   **({"Authorization": f"Bearer {token}"} if token else {}))
+        print(f"downloading {r['file']} ({r['size'] / 1e6:.0f} MB) from https://doi.org/{r['doi']}"
+              + (f", resuming at {have / 1e6:.0f} MB" if have else "") + (f" (attempt {attempt})" if attempt > 1 else ""),
+              flush=True)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=120) as resp:
+                mode = "ab" if have and resp.status == 206 else "wb"
+                with open(part, mode) as f:
+                    done = have if mode == "ab" else 0
+                    nxt = done + 50e6
+                    while True:
+                        b = resp.read(1 << 20)
+                        if not b:
+                            break
+                        f.write(b)
+                        done += len(b)
+                        if done >= nxt:
+                            print(f"  {done / 1e6:.0f} / {r['size'] / 1e6:.0f} MB", flush=True)
+                            nxt += 50e6
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            print(f"  the connection broke ({e.__class__.__name__}); resuming", flush=True)
+        got = part.stat().st_size if part.exists() else 0
+        if got == r["size"]:
+            break
+        print(f"  stream ended at {got / 1e6:.0f} of {r['size'] / 1e6:.0f} MB; resuming", flush=True)
+    else:
+        raise RuntimeError(f"{r['file']}: incomplete after {attempts} attempts ({part.stat().st_size if part.exists() else 0} "
+                           f"of {r['size']} bytes). Run again to resume, or download it from https://doi.org/{r['doi']} and "
+                           f"set {r['env_zip']}=/path/to/{r['file']}")
     part.rename(dest)
     return dest
 
@@ -159,8 +180,14 @@ def fetch(key):
         download(key, z)
     print(f"checking the md5 of {r['file']} ...", flush=True)
     got = md5(z)
+    if got != r["md5"] and not os.environ.get(r["env_zip"]):    # a broken file in the cache: download it once more
+        print(f"md5 of {z.name} is {got}, expected {r['md5']}: deleting it and downloading again", flush=True)
+        z.unlink()
+        download(key, z)
+        got = md5(z)
     if got != r["md5"]:
-        raise RuntimeError(f"md5 of {z.name} is {got}, expected {r['md5']}: delete it and run again")
+        raise RuntimeError(f"md5 of {z.name} is {got}, expected {r['md5']}: delete it and run again"
+                           f" (in Docker: docker volume rm sensys27-cache)")
     print(f"md5 ok ({r['md5']}); unpacking", flush=True)
     if d.exists():
         shutil.rmtree(d)

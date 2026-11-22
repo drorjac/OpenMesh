@@ -40,7 +40,8 @@ docker run --rm -v "$PWD/figures:/artifact/figures" -v sensys27-cache:/cache sen
 ```
 
 The Docker engine needs 8 GB of memory (below); with less, the notebook kernel is stopped and the run ends with
-"Kernel died". To work in the notebooks interactively in the same container (the widgets of `02_openmesh_explorer`
+"Kernel died". A broken download resumes by itself (and a cached zip with a wrong md5 is downloaded again); if a run
+still stops on a download, run it again, or start clean with `docker volume rm sensys27-cache`. To work in the notebooks interactively in the same container (the widgets of `02_openmesh_explorer`
 need this), start JupyterLab and open the printed `http://127.0.0.1:8888/lab?token=...` link:
 
 ```bash
