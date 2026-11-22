@@ -1,4 +1,4 @@
-"""Helpers for 04_reuse.ipynb: one storm from start to end, beyond the paper's figures.
+"""Helpers for 04_storm_workflow.ipynb: one storm from start to end, beyond the paper's figures.
 
 Maps, link choice with simple window checks, the storm across the network and on one path, baselines and recovery,
 rain from the links against radar, gauges and personal weather stations (PWS, with the OpenSense PWS checks of

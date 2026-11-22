@@ -16,7 +16,7 @@ as explained below).
 |---|---|---|---|---|
 | OpenMesh v2.1.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, and its reader `tools/openmesh_tools` | [10.5281/zenodo.24364841](https://doi.org/10.5281/zenodo.24364841) | `openmesh-2.1.0.zip` | 605 MB | all four notebooks |
 | OpenMesh v1 (the ESSD record): four Fig 11 links with no data in OpenMesh 2 for those dates | [10.5281/zenodo.15287692](https://doi.org/10.5281/zenodo.15287692) | `OpenMesh.zip` | 14 MB | `02_openmesh_analysis` |
-| OpenMesh PWS: 37 Weather Underground personal weather stations, 2023-10 to 2024-07 (CC BY-NC 4.0) | [10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286) | `PWS_NYC_WU.zip` | 15 MB | `04_reuse` |
+| OpenMesh PWS: 37 Weather Underground personal weather stations, 2023-10 to 2024-07 (CC BY-NC 4.0) | [10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286) | `PWS_NYC_WU.zip` | 15 MB | `04_storm_workflow` |
 | COSMOS testbed links under snowfall and snow accretion | [10.5281/zenodo.24318736](https://doi.org/10.5281/zenodo.24318736) | `COSMOS_Snow_Data.zip` | 28 MB | `01_experiments` |
 
 ## Run
@@ -49,7 +49,7 @@ the expected values and tolerances in the tables below.
   unpacked, not downloaded.
 - Already unpacked? Set `OPENMESH_DATA`, `OPENMESH_V1_DATA` or `COSMOS_DATA` to the folder.
 - Until the COSMOS record is published, set `ZENODO_TOKEN` to a token that can read the draft.
-- The PWS record of `04_reuse`: `PWS_ZIP` / `PWS_DATA`, as above.
+- The PWS record of `04_storm_workflow`: `PWS_ZIP` / `PWS_DATA`, as above.
 
 **The record's own notebooks.** The OpenMesh zip has three notebooks of its own, unpacked with it into
 `cache/openmesh-2.1.0/tools/notebooks/`: `00_quickstart` (open the files, one event and one link next to the nearest
@@ -60,7 +60,7 @@ and snow). They are not part of the paper's checks and run as they are, from tha
 
 | | |
 |---|---|
-| Run time | natively `01_experiments` 20 s (the first run also downloads the records, about 5 min, so it looks idle for a while), `02_openmesh_analysis` 4-6 min, `03_methods` 4-5 min, `04_reuse` 1-2 min. In Docker (4 CPUs, 8 GB): build 2 min, run 11 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
+| Run time | natively `01_experiments` 20 s (the first run also downloads the records, about 5 min, so it looks idle for a while), `02_openmesh_analysis` 4-6 min, `03_methods` 4-5 min, `04_storm_workflow` 1-2 min. In Docker (4 CPUs, 8 GB): build 2 min, run 11 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
 | Memory | about 5 GB at the peak (`02_openmesh_analysis`). With Docker, give the engine 8 GB: Docker Desktop, Settings > Resources; Colima, `colima start --memory 8` |
 | Network | only for the downloads; the map's basemap tiles are fetched only if `contextily` is installed (optional) |
@@ -94,7 +94,7 @@ a winter, by precipitation type. It uses the OpenSense packages
 [pycomlink](https://github.com/pycomlink/pycomlink) and [poligrain](https://github.com/OpenSenseAction/poligrain).
 Run time 4-5 min.
 
-### `04_reuse.ipynb`: one storm, start to end (beyond the paper), code in `reuse.py`
+### `04_storm_workflow.ipynb`: one storm, start to end (beyond the paper), code in `storms.py`
 
 No pass / fail checks. Three storms the paper does not plot, each from start to end: a rain storm (23 March 2024),
 a wet-snow day (13 February 2024) and the cold snow of 25-26 January 2026, when the network had 55 V-band paths.
@@ -220,13 +220,13 @@ README.md                    this file
 01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
 02_openmesh_analysis.ipynb   Sec 3, 5: the data (D1-D3), the paper (A1-A7, each with "your choice" cells), more (A6+, X2-X3)
 03_methods.ipynb             tutorial: picking links, time series, wet / dry, baselines, rain retrieval, detection
-04_reuse.ipynb               one storm start to end: maps, link checks, zoom-in, baselines and recovery, rain vs radar /
+04_storm_workflow.ipynb      one storm start to end: maps, link checks, zoom-in, baselines and recovery, rain vs radar /
                              gauges / PWS, PWS checks, snow (no checks against the paper)
 common.py                    paths, Zenodo download by DOI (md5 checked), results table
 experiments.py               E1-E4
 openmesh.py                  the OpenMesh v2.1.0 / v1 readers, PWS, D1-D3, A1-A7 (the paper's methods), X2-X3
 methods.py                   helpers of 03_methods (picking, wet / dry, baselines, rain; pycomlink wrappers)
-reuse.py                     helpers of 04_reuse (window checks, baselines, recovery, radar along paths, PWS checks)
+storms.py                    helpers of 04_storm_workflow (window checks, baselines, recovery, radar along paths, PWS checks)
 data/                        the few series the record lacks or holds in part, the Fig 11 PWS, the paper's Fig 15 selection
 figures/                     outputs of a run (created by run_all.sh, git-ignored)
 requirements.txt, Dockerfile, run_all.sh

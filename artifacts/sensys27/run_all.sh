@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export MPLBACKEND=Agg
 mkdir -p figures/executed
-NBS=("${@:-01_experiments 02_openmesh_analysis 03_methods 04_reuse}")
+NBS=("${@:-01_experiments 02_openmesh_analysis 03_methods 04_storm_workflow}")
 for nb in ${NBS[@]}; do
   echo "== ${nb}"
   start=$(date +%s)
