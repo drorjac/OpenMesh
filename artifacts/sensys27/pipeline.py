@@ -109,6 +109,9 @@ class Selection:
     period     (start, end) UTC: needed for min_coverage
     min_coverage  share of 10-min steps with a value in `period`
     one_per_path  keep one sublink per path (the one with the most data, then the highest frequency)
+    cml_ids    only these paths, e.g. ["173", "381"] (None: every path that passes the other filters)
+    sublinks   only these sublink ids, e.g. ["sublink_1"] (None: any); with one_per_path=False every sublink of a
+               path is kept (both directions, every radio)
     """
     bands: tuple = ("sub6", "K", "V-low", "V-high")
     freq_ghz: tuple = (0.0, 100.0)
@@ -117,6 +120,8 @@ class Selection:
     period: tuple = None
     min_coverage: float = 0.0
     one_per_path: bool = True
+    cml_ids: tuple = None
+    sublinks: tuple = None
 
     def box(self):
         if isinstance(self.area, (tuple, list)):
@@ -137,6 +142,10 @@ def select(sel: Selection):
     elif sel.area != "NYC":
         lat0, lat1, lon0, lon1 = sel.box()
         q = q[q.lat.between(lat0, lat1) & q.lon.between(lon0, lon1)]
+    if sel.cml_ids is not None:
+        q = q[q.cml_id.isin([str(c) for c in sel.cml_ids])]
+    if sel.sublinks is not None:
+        q = q[q.sublink_id.isin(list(sel.sublinks))]
     q = q.copy()
     if sel.period is not None:
         q["coverage"] = coverage(q, *sel.period)

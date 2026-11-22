@@ -71,7 +71,7 @@ and snow). They run as they are, from that folder.
 | Run time | natively `01_experiments` 20 s (the first run also downloads the records, about 5 min, so it looks idle for a while), `02_openmesh_explorer` about 3 min, `03_storm_workflow` about 2 min. In Docker (4 CPUs, 8 GB): build 2 min, run about 10 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
 | Memory | about 5 GB at the peak (`02_openmesh_explorer`). With Docker, give the engine 8 GB: Docker Desktop, Settings > Resources; Colima, `colima start --memory 8` |
-| Network | for the downloads, and for the map tiles of the interactive map (folium) and the zoom map (contextily); without a connection the figures fall back to the borough outlines of `data/` |
+| Network | for the downloads, and for the street tiles of the zoom map (contextily) and the optional interactive map (folium); without a connection the maps fall back to the borough outlines of `data/` |
 
 ## The notebooks
 
@@ -92,13 +92,15 @@ The tables below list those values.
 ### `02_openmesh_explorer.ipynb`: the NYC Mesh data (Sec. 3 and 5), code in `pipeline.py`, `explorer.py`, `openmesh.py`
 
 **Part 1, the workspace.**
-1. *Choose links*: one `Selection` (bands sub-6 / K / lower V / upper V, carrier range, area: NYC, a borough or a box,
-   path length, data coverage in a window, one sublink per path), or the same as widgets in JupyterLab;
-2. *the network map* as the paper's Fig 3a: every path by band (the chosen ones on top), the ASOS gauges, the PWS of
-   the PWS record, the MRMS radar grid, COSMOS, and the path density of the area as an inset;
-3. *zoom in*: path density at 0.5 km and the chosen paths with gauges and PWS;
-4. *three winters and the events*: GHCN at JFK, and every precipitation event of the record from the METAR class
-   (kind, length, gauge total, data era, radar day), as a table and a timeline;
+1. *Choose links* in code: one `Selection` (bands sub-6 / K / lower V / upper V, carrier range, area: NYC, a borough
+   or a box, path length, data coverage in a window, specific paths, specific sublinks, one sublink per path or all);
+   optional widgets in JupyterLab;
+2. *the network*: every chosen path by band next to a highlighted group (e.g. the V-band in colour, the rest gray),
+   with the ASOS gauges, the PWS of the PWS record and COSMOS; optional interactive map (`pip install folium`);
+3. *zoom in*: path density per 0.5 km cell (all bands and the highlighted ones), and the area on street tiles;
+4. *three winters and the events*: GHCN at JFK, every precipitation event of the record from the METAR class
+   (kind, length, gauge total, data era, radar day), and *when the reference fails*: the heated ASOS gauges of NYC,
+   LGA and EWR reporting precipitation for two dry weeks after the snow of 25 Jan 2026;
 5. *one storm on the chosen links*: pick an event (by date, kind, radar day), keep the links with data, follow them
    (gauges, METAR class, temperature, each link's attenuation and the median per band);
 6. *sampling*: 1-min data to Apr 2025, the polling interval after;

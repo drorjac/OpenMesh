@@ -180,7 +180,11 @@ def interactive_map(chosen, pws=None, radar=True, highlight=None):
     """A zoomable map (folium / Leaflet) with one layer per band, the ASOS gauges, the PWS, COSMOS and the radar grid,
     each switched on and off in the layer menu (top right); hover a path for its id, frequency, length and borough.
     `highlight`: only these bands are switched on at the start."""
-    import folium
+    try:
+        import folium
+    except ImportError:
+        print("The interactive map is optional: pip install folium==0.20.0, then run this cell again.")
+        return None
     m = folium.Map(location=[40.71, -73.95], zoom_start=12, tiles="cartodbpositron", control_scale=True)
     hl = set(highlight) if highlight else set(P.BANDS)
     for b in P.BANDS:
@@ -241,7 +245,11 @@ def features(chosen, name="explorer_features"):
 def controls(sel, on_change):
     """ipywidgets to change the selection in JupyterLab (bands, frequency, area, length); on_change(sel) is called
     after every change. In a headless run the widgets are only printed: the cell's defaults are what runs."""
-    import ipywidgets as W
+    try:
+        import ipywidgets as W
+    except ImportError:
+        print("The widgets are optional: pip install ipywidgets, then run this cell again (in JupyterLab).")
+        return None
     bands = W.SelectMultiple(options=list(P.BANDS), value=tuple(sel.bands), description="bands", rows=4)
     freq = W.FloatRangeSlider(value=sel.freq_ghz, min=0, max=72, step=0.5, description="GHz")
     area = W.Dropdown(options=list(P.AREAS) + ["Staten Island"], value=sel.area if isinstance(sel.area, str) else "NYC",
@@ -364,3 +372,54 @@ def storm_view(chosen, event, pad_before="12h", pad_after="24h", name="explorer_
     fig.tight_layout()
     _save(fig, name)
     return A
+
+
+# ------------------------------------------------------------------------------------------------- gauges failing
+
+def gauge_failure(start="2026-01-20", end="2026-02-15", name="explorer_gauge_failure"):
+    """When the reference fails: the ASOS 1-min gauges against each station's GHCN daily total around the snow of
+    25 Jan 2026. Top: daily totals per station (bars: ASOS 1-min summed; dots: GHCN daily); days pipeline.gauge_minutes
+    drops are hatched. Bottom: the raw 1-min accumulation at each station, and the record's flag (2 = the station's
+    month disagrees with the radar by more than 3x)."""
+    ds = om_.om.io.asos(start, end, only_ok=False)
+    raw = ds.rainfall_amount.to_pandas().T
+    flag = ds.rainfall_flag.to_pandas().T
+    kept = P.gauge_minutes(start, end)
+    g = pd.read_csv(P.fetch("openmesh") / "data" / "weather" / "ghcn" / "ghcn_daily.csv", parse_dates=["date"])
+    g = g.pivot_table(index="date", columns="asos_id", values="precipitation_mm").loc[start:end]
+    day = raw.resample("1D").sum(min_count=60)
+    dropped = day.notna() & kept.resample("1D").count().reindex(day.index).fillna(0).eq(0)
+    st = ["NYC", "LGA", "EWR", "JFK", "TEB"]
+    col = dict(zip(st, ["#C0392B", "#E67E22", "#8E44AD", "#2E6FB0", "#16A085"]))
+    fig, axes = plt.subplots(2, 1, figsize=(14, 8), sharex=True, gridspec_kw=dict(height_ratios=[1.3, 1]))
+    w = 0.16
+    for i, s in enumerate(st):
+        x = day.index + pd.Timedelta(hours=24 * (i - 2) * w)
+        bad = dropped[s].values
+        axes[0].bar(x[~bad], day[s].values[~bad], width=w, color=col[s], label=f"{s} ASOS 1-min")
+        axes[0].bar(x[bad], day[s].values[bad], width=w, color="none", edgecolor=col[s], hatch="////", lw=0.8)
+        if s in g:
+            axes[0].scatter(g.index + pd.Timedelta(hours=24 * (i - 2) * w), g[s], color=col[s], edgecolor="k", s=22, zorder=5)
+    from matplotlib.patches import Patch
+    hd, lb = axes[0].get_legend_handles_labels()
+    hd += [Patch(facecolor="none", edgecolor="k", hatch="////"), Line2D([], [], ls="", marker="o", mfc="w", mec="k")]
+    lb += ["day dropped (disagrees with GHCN)", "GHCN daily total"]
+    axes[0].set(ylabel="daily total (mm, log)", yscale="symlog")
+    axes[0].legend(hd, lb, fontsize=8, ncol=4, loc="upper right")
+    axes[0].set_title("ASOS 1-min gauges vs. their GHCN daily totals: the heated gauges keep reporting after the snow",
+                      loc="left", fontsize=10)
+    for s in st:
+        c = raw[s].fillna(0).cumsum()
+        axes[1].plot(c.index, c, color=col[s], lw=1.6, label=s)
+    axes[1].axvspan(pd.Timestamp("2026-01-25 10:00"), pd.Timestamp("2026-01-26 06:00"), color="#7f8c8d", alpha=0.2,
+                    label="the snowstorm (METAR)")
+    axes[1].set(ylabel="raw 1-min accumulation (mm)")
+    axes[1].legend(fontsize=8, ncol=6, loc="upper left")
+    axes[1].set_title("The raw 1-min data accumulated: NYC, LGA and EWR keep counting for two weeks after the snow",
+                      loc="left", fontsize=10)
+    fig.tight_layout()
+    _save(fig, name)
+    t = pd.DataFrame({"ASOS raw (mm)": day.loc[start:end].sum(), "kept (mm)": kept.resample("1D").sum(min_count=60).sum(),
+                      "GHCN (mm)": g.sum(), "days dropped": dropped.sum(),
+                      "record flag 2 (share of minutes)": (flag == 2).mean()}).reindex(st)
+    return t.round(1)
