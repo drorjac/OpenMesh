@@ -590,3 +590,105 @@ def path_points(chosen, values, n=5):
             rows.append((r.site_0_lat + t * (r.site_1_lat - r.site_0_lat), r.site_0_lon + t * (r.site_1_lon - r.site_0_lon),
                          float(values[key])))
     return pd.DataFrame(rows, columns=["lat", "lon", "value"])
+
+
+# ------------------------------------------------------------------------------------------------- labels from METAR
+
+METAR_STATIONS = ("NYC", "LGA", "JFK")
+SEVERITY = {"dry": 0, "unknown": 1, "drizzle": 1.5, "rain": 2, "freezing": 3, "ice pellets": 4, "mixed": 5, "wet snow": 6, "dry snow": 7}
+
+
+def decode_weather(wx):
+    """One METAR present-weather group (e.g. '-RA BR', '+SN', 'RASN', 'FZRA', 'PL') -> (phase, intensity).
+    phase: dry, drizzle, rain, freezing (FZRA / FZDZ), ice pellets (PL, GS, GR, IC), mixed (snow with rain or ice),
+    snow, unknown (UP, the sensor saw precipitation it could not type); intensity: light (-), moderate, heavy (+). Obscurations (BR, FG, HZ) and vicinity / blowing groups
+    (VC, BL, DR) are not precipitation."""
+    import re
+    if not isinstance(wx, str) or wx.strip() in ("", "M"):
+        return "dry", ""
+    tok = [t for t in wx.split() if not t.lstrip("+-").startswith(("VC", "BL", "DR"))]
+    pre = [t for t in tok if re.search("RA|DZ|SN|SG|PL|GS|GR|IC|UP", t)]
+    if not pre:
+        return "dry", ""
+    if all(x.lstrip("+-") == "UP" for x in pre):
+        return "unknown", ""
+    inten = "heavy" if pre[0].startswith("+") else "light" if pre[0].startswith("-") else "moderate"
+    t = " ".join(x.lstrip("+-") for x in pre)
+    sn, fz = bool(re.search("SN|SG", t)), bool(re.search("FZ(RA|DZ)", t))
+    ice = bool(re.search("PL|GS|GR|IC", t))
+    liq = bool(re.search("(?<!FZ)(RA|DZ)", t.replace("FZRA", "").replace("FZDZ", "")))
+    if sn and (liq or fz or ice):
+        return "mixed", inten
+    if sn:
+        return "snow", inten
+    if fz:
+        return "freezing", inten
+    if ice:
+        return "ice pellets", inten
+    if "RA" in t:
+        return "rain", inten
+    return ("drizzle", inten) if "DZ" in t else ("dry", "")
+
+
+def wet_bulb(t, td):
+    """Wet-bulb temperature (deg C) from temperature and dew point (deg C): relative humidity by the Magnus formula,
+    then Stull (2011), the same as the paper."""
+    rh = 100 * np.exp(17.625 * td / (243.04 + td) - 17.625 * t / (243.04 + t))
+    return om_.wet_bulb(t, np.clip(rh, 5, 100))
+
+
+def metar_reports(start, end, stations=METAR_STATIONS):
+    """Every METAR / SPECI report of the stations in [start, end): time, station, the raw present weather, phase,
+    intensity, T, dew point, wet-bulb (deg C), and the snow kind by the wet-bulb (wet snow above `TWB_DRY`)."""
+    f = fetch("openmesh") / "data" / "weather" / "metar" / "openmesh_metar.csv"
+    m = pd.read_csv(f, usecols=["station", "time", "report_type", "temperature", "dew_point", "present_weather",
+                                "ice_accretion_1h"], parse_dates=["time"])
+    m = m[m.station.isin(stations) & (m.time >= pd.Timestamp(start)) & (m.time < pd.Timestamp(end))].copy()
+    d = m.present_weather.map(decode_weather)
+    m["phase"], m["intensity"] = d.str[0], d.str[1]
+    m["T_wb"] = wet_bulb(m.temperature, m.dew_point)
+    snow = m.phase == "snow"
+    m.loc[snow, "phase"] = np.where(m.loc[snow, "T_wb"] <= TWB_DRY, "dry snow", "wet snow")
+    return m.sort_values("time").reset_index(drop=True)
+
+
+TWB_DRY = -2.0      # deg C: snow at or below this wet-bulb is called dry (the paper's cold-snow threshold, Sec 5.3)
+
+
+def label_grid(reports, step="10min", valid="70min"):
+    """Labels on a regular grid: for each station the latest report within `valid` before the end of each step
+    (as the paper: 10-min steps, 70 min), then the city label = the most severe of the stations (SEVERITY: snow >
+    mixed > ice > freezing > rain > drizzle > dry). Returns (per-station DataFrame, city Series)."""
+    t0, t1 = reports.time.min().floor(step), reports.time.max().ceil(step)
+    ends = pd.DataFrame({"t": pd.date_range(t0, t1, freq=step) + pd.Timedelta(step)})
+    per = {}
+    for s, r in reports.groupby("station"):
+        x = pd.merge_asof(ends, r[["time", "phase"]].rename(columns={"time": "t_rep"}).sort_values("t_rep"),
+                          left_on="t", right_on="t_rep", direction="backward")
+        per[s] = x.phase.where((x.t - x.t_rep) <= pd.Timedelta(valid)).values
+    per = pd.DataFrame(per, index=ends.t - pd.Timedelta(step))
+    sev = per.apply(lambda c: c.map(SEVERITY))
+    inv = {v: k for k, v in SEVERITY.items()}
+    return per, sev.max(axis=1).map(inv)
+
+
+def label_intervals(labels, min_minutes=0):
+    """Runs of one label -> intervals: start, end, label, hours (UTC). Drop runs shorter than `min_minutes`."""
+    s = labels.dropna()
+    run = (s != s.shift()).cumsum()
+    step = s.index.to_series().diff().median()
+    out = pd.DataFrame({"start": s.index.to_series().groupby(run).first(),
+                        "end": s.index.to_series().groupby(run).last() + step,
+                        "label": s.groupby(run).first()}).reset_index(drop=True)
+    out["hours"] = (out.end - out.start) / pd.Timedelta("1h")
+    return out[out.hours * 60 >= min_minutes].reset_index(drop=True)
+
+
+def distance_to_stations(chosen, stations=METAR_STATIONS):
+    """Distance (km) from each chosen path's mid point to each METAR station, and the nearest one."""
+    st = om_.om.io.asos_stations().loc[list(stations)]
+    d = pd.DataFrame({s: np.hypot((chosen.lat - r.lat) * M_LAT, (chosen.lon - r.lon) * M_LON) / 1e3
+                      for s, r in st.iterrows()}, index=chosen.index)
+    d["nearest"] = d[list(stations)].idxmin(axis=1)
+    d["km"] = d[list(stations)].min(axis=1)
+    return d

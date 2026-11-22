@@ -144,20 +144,23 @@ No comparison with the paper; the methods from the OpenSense packages
 [pypwsqc](https://github.com/OpenSenseAction/pypwsqc), with the equations written out in the notebook.
 1. *pick storms*: every candidate event by size, radar day, PWS period, data era and the K / V links with data;
    a rain storm (23 Mar 2024), a wet-snow day (13 Feb 2024) and a cold snow (25 Jan 2026);
-2. *links for the storm*: four checks (coverage, noise when dry, stuck values, level steps), kept and left out;
-3. *the storm across the network* (median attenuation per band, every V-band path) and on one path, both directions;
-4. *the chain*, $P_{rx} = B - A_{rain} - A_{wa} - \epsilon$ with $A_{rain} \approx a R^b L$: wet / dry (gauges, METAR,
+2. *labels from METAR*: decoding the present-weather codes (phase, intensity), wet vs dry snow by the wet-bulb
+   temperature (Stull 2011, threshold -2 °C), the 10-min label series and its intervals, the distance from the paths to
+   the METAR stations and how often the stations agree;
+3. *links for the storm*: four checks (coverage, noise when dry, stuck values, level steps), kept and left out;
+4. *the storm across the network* (median attenuation per band, every V-band path) and on one path, both directions;
+5. *the chain*, $P_{rx} = B - A_{rain} - A_{wa} - \epsilon$ with $A_{rain} \approx a R^b L$: wet / dry (gauges, METAR,
    rolling standard deviation, nearby links), baselines (rolling, dry median, pycomlink constant) and what each does to
    the storm total, what sits on the antenna (two photos from the COSMOS record), wet-antenna models (Leijnse 2008,
    Pastorek 2021, Schleiss 2013) by path length, and the ITU-R k-R coefficients across the bands; `P.run()` does the
    whole chain in one call;
-5. *sensors side by side*: what each sensor measures, where and when; the radar cells a path crosses, the nearest
+6. *sensors side by side*: what each sensor measures, where and when; the radar cells a path crosses, the nearest
    gauge and PWS, and all of them on one 15-min grid;
-6. *PWS*: the OpenSense checks (faulty zeros, high influx, station outlier) and whether they help;
-7. *rain against radar, gauges and PWS*: totals by path length, time series;
-8. *rain maps*: hourly and storm-total fields from the radar, the links (IDW along the chosen paths) and the checked
+7. *PWS*: the OpenSense checks (faulty zeros, high influx, station outlier) and whether they help;
+8. *rain against radar, gauges and PWS*: totals by path length, time series, and hour-by-hour scatters between all the sensors (poligrain metrics);
+9. *rain maps*: hourly and storm-total fields from the radar, the links (IDW along the chosen paths) and the checked
    PWS, and links minus radar;
-9. *snow*: the chain on wet snow (METAR and KOKX hydrometeor class along a path), detection and false alarms in rain
+10. *snow*: the chain on wet snow (METAR and KOKX hydrometeor class along a path), detection and false alarms in rain
    vs. snow, cold snow, and how long the V-band paths take to recover after rain, wet snow and cold snow.
 
 Figures: `w1_*` to `w9_*`.
