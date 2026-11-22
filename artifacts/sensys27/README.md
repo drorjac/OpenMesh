@@ -69,10 +69,10 @@ and snow). They run as they are, from that folder.
 
 | | |
 |---|---|
-| Run time | natively `01_experiments` 20 s (the first run also downloads the records, about 5 min, so it looks idle for a while), `02_openmesh_explorer` about 3 min, `03_storm_workflow` about 2 min. In Docker (4 CPUs, 8 GB): build 2 min, run about 10 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
+| Run time | natively `01_experiments` 20 s (the first run also downloads the records, about 5 min, so it looks idle for a while), `02_openmesh_explorer` 3-5 min, `03_storm_workflow` 2-3 min. In Docker (4 CPUs, 8 GB, measured): build 2-3 min, run 25-30 min on the first run, which includes the download (about 650 MB, 3 min here) and the md5 checks and unpacking. |
 | Disk | 650 MB of zips plus 950 MB unpacked (the zips can be deleted after the first run); outputs about 10 MB (in `figures/`, created by the run) |
 | Memory | about 5 GB at the peak (`02_openmesh_explorer`). With Docker, give the engine 8 GB: Docker Desktop, Settings > Resources; Colima, `colima start --memory 8` |
-| Network | for the downloads, and for the street tiles of the zoom map (contextily) and the optional interactive map (folium); without a connection the maps fall back to the borough outlines of `data/` |
+| Network | only for the downloads. Optional extras, not installed: `folium` (an interactive map in `02_openmesh_explorer`) and `contextily` (street tiles under the zoom map); without them the maps draw the borough outlines of `data/` |
 
 ## The notebooks
 

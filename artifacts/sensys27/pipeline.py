@@ -648,7 +648,7 @@ def metar_reports(start, end, stations=METAR_STATIONS):
     m["phase"], m["intensity"] = d.str[0], d.str[1]
     m["T_wb"] = wet_bulb(m.temperature, m.dew_point)
     snow = m.phase == "snow"
-    m.loc[snow, "phase"] = np.where(m.loc[snow, "T_wb"] <= TWB_DRY, "dry snow", "wet snow")
+    m["phase"] = np.where(snow, np.where(m.T_wb <= TWB_DRY, "dry snow", "wet snow"), m.phase.astype(object))
     return m.sort_values("time").reset_index(drop=True)
 
 
@@ -680,7 +680,7 @@ def label_grid(reports, step="10min", valid="70min", paper_stations=True):
         per[s] = x.phase.where((x.t - x.t_rep) <= pd.Timedelta(valid)).values
     per = pd.DataFrame(per, index=ends.t - pd.Timedelta(step))
     if paper_stations and "NYC" in per:
-        per.loc[per.index < NYC_FROM, "NYC"] = np.nan
+        per["NYC"] = per["NYC"].mask(per.index < NYC_FROM)   # (no in-place .loc on string columns: pandas 3)
     sev = per.apply(lambda c: c.map(SEVERITY))
     inv = {v: k for k, v in SEVERITY.items()}
     return per, sev.max(axis=1).map(inv)

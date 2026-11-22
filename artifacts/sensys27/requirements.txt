@@ -15,9 +15,8 @@ ipykernel==7.4.0
 # JupyterLab, to open the notebooks interactively, and its widgets (optional cells in 02_openmesh_explorer)
 jupyterlab==4.6.5
 ipywidgets==8.1.9
-# the street tiles of the zoom map (fetched online; without them the borough outlines are drawn)
-contextily==1.7.1
-# optional, not installed here: folium==0.20.0 for the interactive map of 02_openmesh_explorer
+# optional, not installed here: folium==0.20.0 (the interactive map of 02_openmesh_explorer) and contextily==1.7.1
+# (street tiles under the zoom map; needs the system library libexpat and is slow; without it the borough outlines are drawn)
 # used by the OpenMesh record's own tools (rain along the links, rolling medians) and pipeline.py (distances)
 poligrain==0.3.1
 bottleneck==1.6.0
