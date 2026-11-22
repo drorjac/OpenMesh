@@ -158,7 +158,8 @@ def zoom_map(chosen, sel, pws=None, highlight=None, name="explorer_zoom"):
     try:
         import contextily as cx
         cx.add_basemap(ax, crs="EPSG:4326", source=cx.providers.Esri.WorldGrayCanvas, attribution_size=6)
-    except Exception:
+    except Exception as err:                      # no contextily, or no connection to the tile server
+        print(f"street tiles not available ({err.__class__.__name__}): drawing the borough outlines instead")
         boroughs(ax)
     hl = set(highlight) if highlight else set(P.BANDS)
     draw_paths(ax, chosen[~chosen.band.isin(hl)], lw=0.9, gray=True, zorder=2)
