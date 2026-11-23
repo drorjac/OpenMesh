@@ -111,7 +111,7 @@ choice* cell with other links or events.
 | 7 PWS | the OpenSense checks (pypwsqc) and whether they help |
 | 8 Rain vs. references | totals by path length, time series, hourly scatters of the references |
 | 9 Rain maps | radar, links (IDW along the paths) and PWS, hourly and for the storm |
-| 10 Snow | wet snow (METAR and KOKX class), detection and false alarms, cold snow, recovery |
+| 10 Snow | wet snow (METAR and KOKX class), detection and false alarms; one well-chosen link through rain, wet snow and dry snow (its own wet flag sees rain and wet snow, not dry snow); cold snow, recovery |
 
 ## What differs from the paper
 
