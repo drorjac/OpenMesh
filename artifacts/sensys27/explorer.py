@@ -426,11 +426,69 @@ def gauge_failure(start="2026-01-20", end="2026-02-15", name="explorer_gauge_fai
     return t.round(1)
 
 
+# ------------------------------------------------------------------------------------------------- sensor maps
+
+RAIN_BOUNDS = [0.1, 0.2, 0.5, 1, 2, 4, 7, 10, 20]          # mm/h, one scale for every sensor (as the original studies)
+RAIN_CMAP = mpl.colormaps["turbo"]
+RAIN_NORM = mpl.colors.BoundaryNorm(RAIN_BOUNDS, RAIN_CMAP.N, extend="both")
+
+
+def _scale_bar(ax, lon1, lat0, km=5, frac=0.06):
+    w = km / (111.32 * np.cos(np.deg2rad(lat0)))
+    x1 = lon1 - 0.01
+    ax.plot([x1 - w, x1], [lat0 + 0.006] * 2, color="k", lw=2.5, solid_capstyle="butt", zorder=9)
+    ax.text(x1 - w / 2, lat0 + 0.009, f"{km} km", ha="center", va="bottom", fontsize=7, zorder=9, path_effects=HALO)
+
+
+def sensor_maps(hours, box, fields, links=None, points=None, radar_full=None, title="", name="sensor_maps"):
+    """Hour-by-hour rain maps, one row per sensor, one column per hour, all on one colour scale (mm/h).
+    fields: {row name: function(hour) -> DataArray (lat, lon)}; links: the paths drawn on the link row; points:
+    (lat, lon) of the stations drawn on their row, as {row name: DataFrame}; radar_full: function(hour) -> the whole
+    radar field, drawn as a last row with the box in red."""
+    rows = list(fields) + (["radar, all NYC"] if radar_full is not None else [])
+    lat0, lat1, lon0, lon1 = box
+    asp = (lat1 - lat0) / ((lon1 - lon0) / ASP)
+    fig, axes = plt.subplots(len(rows), len(hours), figsize=(2.15 * len(hours) + 1.2, 2.15 * asp * len(rows) + 0.6),
+                             squeeze=False)
+    for j, h in enumerate(hours):
+        for i, r in enumerate(rows):
+            ax = axes[i, j]
+            if r == "radar, all NYC":
+                F = radar_full(h)
+                ax.pcolormesh(F.lon, F.lat, F.where(F >= 0.1), cmap=RAIN_CMAP, norm=RAIN_NORM, shading="nearest")
+                ax.add_patch(plt.Rectangle((lon0, lat0), lon1 - lon0, lat1 - lat0, fill=False, ec="r", lw=1.4))
+                ax.set(xlim=(float(F.lon.min()), float(F.lon.max())), ylim=(float(F.lat.min()), float(F.lat.max())))
+            else:
+                F = fields[r](h)
+                ax.pcolormesh(F.lon, F.lat, F.where(F >= 0.1), cmap=RAIN_CMAP, norm=RAIN_NORM, shading="nearest")
+                if links is not None and r.startswith("links"):
+                    for q in links.itertuples():
+                        ax.plot([q.site_0_lon, q.site_1_lon], [q.site_0_lat, q.site_1_lat], color="k", lw=1.2)
+                if points and r in points:
+                    ax.scatter(points[r].lon, points[r].lat, s=8, c="k", marker="^" if "gauge" in r else "o", lw=0)
+                ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1))
+                if i == 0:
+                    _scale_bar(ax, lon1, lat0)
+            ax.set(aspect=ASP, xticks=[], yticks=[])
+            if i == 0:
+                ax.set_title(f"{pd.Timestamp(h):%H:%M} UTC", fontsize=10, fontweight="bold")
+            if j == 0:
+                ax.set_ylabel(r, fontsize=10, fontweight="bold")
+    cax = fig.add_axes([0.92, 0.15, 0.012, 0.7])
+    fig.colorbar(mpl.cm.ScalarMappable(RAIN_NORM, RAIN_CMAP), cax=cax, label="rain rate (mm/h, 1-h mean)")
+    fig.subplots_adjust(left=0.05, right=0.9, wspace=0.05, hspace=0.06, top=0.9)
+    if title:
+        fig.suptitle(title, fontsize=12)
+    _save(fig, name)
+    return fig
+
+
 # ------------------------------------------------------------------------------------------------- progress
 from common import timed as _timed
 
 for _name, _label in {
         "events": "the event catalogue (METAR classes, gauge totals, radar days)", "storm_view": "the chosen links through the event",
         "gauge_failure": "ASOS gauges vs. GHCN around the 25 Jan 2026 snow", "overview": "drawing the network maps",
-        "density": "path density", "zoom_map": "drawing the zoom map", "interactive_map": "building the interactive map"}.items():
+        "density": "path density", "zoom_map": "drawing the zoom map", "interactive_map": "building the interactive map",
+        "sensor_maps": "drawing the sensor maps"}.items():
     globals()[_name] = _timed(_label)(globals()[_name])
