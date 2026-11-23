@@ -29,12 +29,12 @@ def _save(fig, name):
 
 # ------------------------------------------------------------------------------------------------- the map
 
-def boroughs(ax, fc="#efeeea", ec="#b9b8b2"):
+def boroughs(ax, fc="#efeeea", ec="#b9b8b2", zorder=0, lw=0.5):
     g = json.load(open(DATA / "nyc_boroughs.geojson"))
     for f in g["features"]:
         for p in f["geometry"]["coordinates"]:
             x, y = zip(*p[0])
-            ax.fill(x, y, facecolor=fc, edgecolor=ec, linewidth=0.5, zorder=0)
+            ax.fill(x, y, facecolor=fc, edgecolor=ec, linewidth=lw, zorder=zorder)
 
 
 def draw_paths(ax, meta, lw=1.0, alpha=1.0, gray=False, zorder=2):
@@ -128,7 +128,7 @@ def overview(chosen, highlight=("V-low", "V-high"), pws=None, box=None, name="ex
     return fig
 
 
-def density(chosen, box, highlight=("V-low", "V-high"), cell_km=0.5, name="explorer_density"):
+def density(chosen, box, highlight=("V-low", "V-high"), cell_km=0.5, name="explorer_density", area_name="the area"):
     """Path density (paths crossing each cell, per km²) in `box`: every chosen band (left) and the `highlight`
     bands (right), each with its paths drawn thin on top."""
     lat0, lat1, lon0, lon1 = box
@@ -143,7 +143,7 @@ def density(chosen, box, highlight=("V-low", "V-high"), cell_km=0.5, name="explo
         fig.colorbar(im, ax=ax, label=f"paths per km² ({cell_km} km cells)", shrink=0.8)
         ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1), aspect=ASP)
         ax.tick_params(labelsize=8)
-        ax.set_title(f"Path density: {lab} ({m.cml_id.nunique()} paths)", loc="left", fontsize=10)
+        ax.set_title(f"{area_name}, {lab}: {m.cml_id.nunique()} paths", loc="left", fontsize=10)
     fig.tight_layout()
     _save(fig, name)
     return fig
@@ -272,10 +272,11 @@ def controls(sel, on_change):
 
 def events():
     """Every precipitation event of the three winters from the METAR class (the paper's catalogue): start / end
-    (UTC), hours, kind (rain, mixed, warm snow, cold snow), mean temperature and wet-bulb, gauge total (mm, the
+    (UTC), hours, kind (rain, mixed, wet snow, dry snow: the mean wet-bulb of the event above / at or below -2 deg C), mean temperature and wet-bulb, gauge total (mm, the
     median of the ASOS gauges with data in the event, liquid equivalent; days a gauge disagrees with its GHCN daily
     total are left out, pipeline.gauge_minutes), the data era (1-min or polled) and the radar day if there is one."""
     ev = om_.paper_events().copy()
+    ev["kind"] = ev.kind.replace({"warm snow": "wet snow", "cold snow": "dry snow"})   # as the labels: split at T_w = -2 deg C
     g = P.gauge_minutes(ev.start.min(), ev.end.max())                      # checked per day against GHCN
     tot = [g.loc[r.start:r.end].sum(min_count=60) for r in ev.itertuples()]   # stations with >= 1 h of minutes
     ev["gauge_mm"] = [float(t.median()) if t.notna().any() else np.nan for t in tot]
@@ -290,7 +291,7 @@ def events():
     return ev[cols].round(2)
 
 
-KIND_COLOR = {"rain": "#2E6FB0", "mixed": "#8e44ad", "warm snow": "#17becf", "cold snow": "#7f8c8d"}
+KIND_COLOR = {"rain": "#2E6FB0", "mixed": "#8e44ad", "wet snow": "#17becf", "dry snow": "#7f8c8d"}
 
 
 def timeline(ev, name="explorer_events"):
@@ -455,20 +456,21 @@ def sensor_maps(hours, box, fields, links=None, points=None, radar_full=None, ti
             ax = axes[i, j]
             if r == "radar, all NYC":
                 F = radar_full(h)
-                ax.pcolormesh(F.lon, F.lat, F.where(F >= 0.1), cmap=RAIN_CMAP, norm=RAIN_NORM, shading="nearest")
+                boroughs(ax, fc="none", ec="0.25", zorder=3, lw=0.7)
+                ax.pcolormesh(F.lon, F.lat, F.where(F >= 0.1), cmap=RAIN_CMAP, norm=RAIN_NORM, shading="nearest", zorder=1)
                 ax.add_patch(plt.Rectangle((lon0, lat0), lon1 - lon0, lat1 - lat0, fill=False, ec="r", lw=1.4))
                 ax.set(xlim=(float(F.lon.min()), float(F.lon.max())), ylim=(float(F.lat.min()), float(F.lat.max())))
             else:
                 F = fields[r](h)
-                ax.pcolormesh(F.lon, F.lat, F.where(F >= 0.1), cmap=RAIN_CMAP, norm=RAIN_NORM, shading="nearest")
+                boroughs(ax, fc="none", ec="0.25", zorder=3, lw=0.7)
+                ax.pcolormesh(F.lon, F.lat, F.where(F >= 0.1), cmap=RAIN_CMAP, norm=RAIN_NORM, shading="nearest", zorder=1)
                 if links is not None and r.startswith("links"):
                     for q in links.itertuples():
                         ax.plot([q.site_0_lon, q.site_1_lon], [q.site_0_lat, q.site_1_lat], color="k", lw=1.2)
                 if points and r in points:
                     ax.scatter(points[r].lon, points[r].lat, s=8, c="k", marker="^" if "gauge" in r else "o", lw=0)
                 ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1))
-                if i == 0:
-                    _scale_bar(ax, lon1, lat0)
+                _scale_bar(ax, lon1, lat0)
             ax.set(aspect=ASP, xticks=[], yticks=[])
             if i == 0:
                 ax.set_title(f"{pd.Timestamp(h):%H:%M} UTC", fontsize=10, fontweight="bold")

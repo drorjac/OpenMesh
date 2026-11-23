@@ -800,8 +800,8 @@ def two_frequencies_gallery(df, n_rain=4, n_snow=4, pad="6h"):
 #   level    per sublink and step: mean of rsl_avg (rsl where rsl_avg is missing)
 #   baseline median of the dry steps in the 6 h before the event (the paper's Fig 14 run; wet = class steps +- 1 h)
 #   A        baseline - level; a link-event is kept with >= 60 % data during the event and in the first 6 h after
-#   (b)      sublink cml 7 sublink_1 (68.04 GHz, 2.01 km; the paper used OpenMesh 2.0.0 cml 18, an access point's own
-#            series that 2.1.0 does not hold before Apr 2024): the paper's three events, aligned at
+#   (b)      sublink cml 19 sublink_1 (66.96 GHz, 2.79 km, a link-event in all three events; the paper used OpenMesh 2.0.0
+#            cml 18, an access point's own series that 2.1.0 does not hold before Apr 2024): the paper's three events, aligned at
 #            the paper's event end (the METAR end shifted by the NYS Mesonet end: 0.58, 0.58 and 3.5 h, fixed here)
 #   (c)      K and V sublinks that saw at least one rain and one snow event (90th percentile of A during the event >=
 #            max(2 dB, 3 x the baseline spread)); share of their link-events with A >= that threshold, 1-h mean, 95 %
@@ -813,7 +813,7 @@ _SKIP = ("BL", "DR", "VC")
 SEVERITY = {"dry": 0, "rain": 1, "mixed": 2, "snow": 3}
 TO_SEVERITY = {"dry": "dry", "rain": "rain", "snowmix": "mixed", "other": "mixed", "snow": "snow"}
 POST_EVENT_PRE = "6h"
-POST_EVENT_LINK = ("7", "sublink_1", "68.04 GHz, 2.01 km")   # the paper's link (2.0.0 cml 18) has no 2.1.0 data before Apr 2024
+POST_EVENT_LINK = ("19", "sublink_1", "66.96 GHz, 2.79 km")  # the paper's link (2.0.0 cml 18) has no 2.1.0 data before Apr 2024
 POST_EVENT_EVENTS = {"rain": ("2024-06-30 20:00", 0.5833), "warm snow": ("2024-02-13 04:50", 0.5833),
                "cold snow": ("2024-01-16 01:00", 3.5)}          # start (UTC) and the paper's end shift (h)
 POST_EVENT_PAPER = {"Rain": {0: 12.6, 2: 6.5, 6: 5.3, 12: 3.8}, "Snow": {0: 39.3, 2: 32.0, 6: 13.1, 12: 10.2},
