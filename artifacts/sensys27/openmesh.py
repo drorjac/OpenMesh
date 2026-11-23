@@ -1682,3 +1682,18 @@ def outages(days=X_DAYS):
     """X3: share of minutes without a value per band and rain class at the gauges (the record's analysis.outages)."""
     from openmesh_tools import analysis
     return analysis.outages(days)
+
+
+# ---- progress: the slow steps say what they are doing and how long they took (common.timed) --------------------------
+from common import timed as _timed
+
+for _name, _label in {
+        "dataset_numbers": "counting the dataset (A1)", "snowstorm_links": "snowstorm across links (A2, Fig 10e)",
+        "dry_vs_wet_snow": "dry vs. wet snow, four bands (A3, Fig 11)", "two_frequencies": "one path, two frequencies (A4, Fig 12)",
+        "two_frequencies_events": "every event both radios saw (A4)", "two_frequencies_gallery": "gallery of dual-band events (A4)",
+        "kv_levels": "reading the K / V levels of the whole record", "post_event_study": "post-event study: events and link-events (A6)",
+        "post_event": "attenuation after the event (A6, Fig 14b, c)", "antenna_recovery": "antenna recovery times (A6+)",
+        "cold_snow_recovery": "links after a cold snow (A5, Fig 14a)", "path_length": "attenuation vs. path length (A7, Fig 15)",
+        "weather_overview": "three winters of weather (GHCN, events, radar days)", "sampling": "the record's sampling over time",
+        "accumulation": "link rain vs. radar and gauges on the radar days", "outages": "outages per band on the radar days"}.items():
+    globals()[_name] = _timed(_label)(globals()[_name])

@@ -10,12 +10,14 @@ A record not yet published (draft) is read with ZENODO_TOKEN.
 
 check() records one value next to the paper's value (no grading); save() writes figures/results_<notebook>.csv.
 """
+import functools
 import hashlib
 import json
 import math
 import os
 import re
 import shutil
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -26,6 +28,43 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent             # the artifact folder
 FIG = ROOT / "figures"                             # every figure and results table goes here
 DATA = ROOT / "data"                               # the series OpenMesh 2.1.0 lacks, and the paper's Fig 15 selection
+
+# ------------------------------------------------------------------------------------------- progress
+
+_DEPTH = [0]
+
+
+def timed(label, announce=True, min_s=2.0):
+    """Decorator for the slow steps: prints '<label> ...' when it starts (announce) and '[ n s] <label>' when it ends,
+    only for the outermost timed call and only when it took at least min_s seconds, so a long cell shows what it is
+    doing."""
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrap(*a, **k):
+            top = _DEPTH[0] == 0
+            if top and announce:
+                print(f"{label} ...", flush=True)
+            t = time.time()
+            _DEPTH[0] += 1
+            try:
+                return fn(*a, **k)
+            finally:
+                _DEPTH[0] -= 1
+                dt = time.time() - t
+                if top and dt >= min_s:
+                    print(f"  [{dt:4.0f} s] {label}", flush=True)
+        return wrap
+    return deco
+
+
+def _bar(done, total, t0, start=0, width=24):
+    """'[######----]  60%  363 / 605 MB  12.0 MB/s  ETA  20 s' (rate and ETA from the bytes of this attempt)."""
+    f = min(done / total, 1.0)
+    rate = (done - start) / max(time.time() - t0, 1e-6) / 1e6
+    eta = (total - done) / 1e6 / rate if rate > 0 else float("nan")
+    return (f"  [{'#' * int(f * width)}{'-' * (width - int(f * width))}] {f:4.0%}  {done / 1e6:4.0f} / {total / 1e6:.0f} MB  "
+            f"{rate:4.1f} MB/s  ETA {eta:4.0f} s")
+
 
 # ------------------------------------------------------------------------------------------- Zenodo download
 
@@ -136,7 +175,9 @@ def download(key, dest, attempts=6):
                 mode = "ab" if have and resp.status == 206 else "wb"
                 with open(part, mode) as f:
                     done = have if mode == "ab" else 0
-                    nxt = done + 50e6
+                    t0, start = time.time(), done
+                    step = r["size"] / 10
+                    nxt = (done // step + 1) * step
                     while True:
                         b = resp.read(1 << 20)
                         if not b:
@@ -144,8 +185,8 @@ def download(key, dest, attempts=6):
                         f.write(b)
                         done += len(b)
                         if done >= nxt:
-                            print(f"  {done / 1e6:.0f} / {r['size'] / 1e6:.0f} MB", flush=True)
-                            nxt += 50e6
+                            print(_bar(done, r["size"], t0, start), flush=True)
+                            nxt += step
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             print(f"  the connection broke ({e.__class__.__name__}); resuming", flush=True)
         got = part.stat().st_size if part.exists() else 0
@@ -160,6 +201,9 @@ def download(key, dest, attempts=6):
     return dest
 
 
+_SEEN = set()
+
+
 def fetch(key):
     """The unpacked record folder; downloads and checks the record when needed."""
     r = RECORDS[key]
@@ -172,13 +216,16 @@ def fetch(key):
     cache = cache_dir()
     d = cache / r["folder"]
     if (d / r["probe"]).is_file() and (d / ".md5_ok").is_file() and (d / ".md5_ok").read_text().strip() == r["md5"]:
-        print(f"{r['title']}: {r['file']} already unpacked in the cache ({r['doi']})")
+        if key not in _SEEN:
+            print(f"{r['title']}: {r['file']} already unpacked in the cache ({r['doi']})")
+            _SEEN.add(key)
         return d
     cache.mkdir(parents=True, exist_ok=True)
     z = Path(os.environ[r["env_zip"]]).expanduser() if os.environ.get(r["env_zip"]) else cache / r["file"]
     if not z.is_file():
         download(key, z)
     print(f"checking the md5 of {r['file']} ...", flush=True)
+    t = time.time()
     got = md5(z)
     if got != r["md5"] and not os.environ.get(r["env_zip"]):    # a broken file in the cache: download it once more
         print(f"md5 of {z.name} is {got}, expected {r['md5']}: deleting it and downloading again", flush=True)
@@ -188,7 +235,8 @@ def fetch(key):
     if got != r["md5"]:
         raise RuntimeError(f"md5 of {z.name} is {got}, expected {r['md5']}: delete it and run again"
                            f" (in Docker: docker volume rm sensys27-cache)")
-    print(f"md5 ok ({r['md5']}); unpacking", flush=True)
+    print(f"  [{time.time() - t:4.0f} s] md5 ok ({r['md5']}); unpacking ...", flush=True)
+    t = time.time()
     if d.exists():
         shutil.rmtree(d)
     with zipfile.ZipFile(z) as zf:
@@ -198,6 +246,7 @@ def fetch(key):
                 raise RuntimeError(f"unsafe path in {r['file']}: {m}")
         zf.extractall(d if r.get("own_folder") else cache, members=names)   # zips without a top folder of their own
     (d / ".md5_ok").write_text(r["md5"] + "\n")
+    print(f"  [{time.time() - t:4.0f} s] unpacked into {d.name}/", flush=True)
     return d
 
 

@@ -424,3 +424,13 @@ def gauge_failure(start="2026-01-20", end="2026-02-15", name="explorer_gauge_fai
                       "GHCN (mm)": g.sum(), "days dropped": dropped.sum(),
                       "record flag 2 (share of minutes)": (flag == 2).mean()}).reindex(st)
     return t.round(1)
+
+
+# ------------------------------------------------------------------------------------------------- progress
+from common import timed as _timed
+
+for _name, _label in {
+        "events": "the event catalogue (METAR classes, gauge totals, radar days)", "storm_view": "the chosen links through the event",
+        "gauge_failure": "ASOS gauges vs. GHCN around the 25 Jan 2026 snow", "overview": "drawing the network maps",
+        "density": "path density", "zoom_map": "drawing the zoom map", "interactive_map": "building the interactive map"}.items():
+    globals()[_name] = _timed(_label)(globals()[_name])

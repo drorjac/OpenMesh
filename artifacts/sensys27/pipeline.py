@@ -706,3 +706,15 @@ def distance_to_stations(chosen, stations=METAR_STATIONS):
     d["nearest"] = d[list(stations)].idxmin(axis=1)
     d["km"] = d[list(stations)].min(axis=1)
     return d
+
+
+# ------------------------------------------------------------------------------------------------- progress
+from common import timed as _timed
+
+for _name, _label in {
+        "sublinks": "reading the link metadata (bands, boroughs)", "coverage": "data coverage of the chosen sublinks",
+        "levels": "reading the levels of the chosen sublinks", "nearby_wet": "nearby-link wet / dry (pycomlink)",
+        "pws_record": "reading the PWS record", "pws_qc": "PWS checks (pypwsqc: FZ, HI, SO)",
+        "gauge_minutes": "ASOS 1-min gauges, checked per day against GHCN", "metar_reports": "decoding the METAR reports",
+        "run": "the chain: wet / dry, baseline, wet antenna, k-R", "select": "choosing the sublinks"}.items():
+    globals()[_name] = _timed(_label)(globals()[_name])
