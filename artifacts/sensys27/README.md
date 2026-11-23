@@ -121,8 +121,8 @@ differ (the paper's value is printed next to each).
 | Section | The paper | Here |
 |---|---|---|
 | 2.2, 2.4a | two series mixing both directions of a path, and one Wave Nano path | each path in one direction, from 2.1.0; the Wave Nano path is not in the record |
-| 2.3b | its 15-min series of the 66 GHz radio | 15-min means of the record, which keeps fewer minutes |
-| 2.4b | an access point's own series (2.0.0) | cml 7, a 60 GHz link with data in all three events |
+| 2.3b | its 15-min series of the 66 GHz radio | 15-min means of the record, which keeps fewer minutes (snow minimum -17.0 dB at 07:30 ET vs. -16.5 dB at 07:45) |
+| 2.4b | an access point's own series (2.0.0) | cml 7, a 60 GHz link with data in all three events; after the cold snow it sits about half as low (3-4.5 dB vs. 7-9 dB), still attenuated for hours |
 | 2.4c | its storm parts (labels and ends from NYS Mesonet) and its per-link checks | its storm parts (`data/storm_parts.csv`, times only), a sublink counts with half of the steps; *your choice*: storm parts from METAR labels |
 | 2.4b (c) | 68 K / V sublinks | 101 (2.1.0 adds 60 GHz radios) |
 
