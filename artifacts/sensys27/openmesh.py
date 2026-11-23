@@ -1291,7 +1291,10 @@ def cold_snow_recovery(links=None, win=COLD_SNOW_WIN, snow=COLD_SNOW_INTERVAL, p
 
 
 # ---- 2.4c, as the paper's Fig 15: attenuation vs. path length, during and after the event ---------------------------
-# The paper's method on public labels. Storms: the METAR event catalogue (paper_events). Each 10-min step of a storm is
+# Storm parts: by default the paper's (data/storm_parts.csv: its storms split into rain / wet snow / dry snow, the
+# selected 10-min steps and the post-event windows; times only, the paper took its labels and storm ends from NYS
+# Mesonet, which is not public); with source="metar", built from public labels as follows. Storms: the METAR event
+# catalogue (paper_events). Each 10-min step of a storm is
 # labelled with the operational classes: rain, or snow split at T_w = -2 deg C (ASOS wet-bulb) into wet and dry snow
 # (mixed steps are left out). "During": the labelled steps with precipitation at the ASOS gauges, at least 6 per storm
 # part. "After": rain, the first 30 min after the storm's end; snow, the first hour; only for the class of the storm's
@@ -1307,11 +1310,18 @@ PATHLEN_PAPER = {("Rain", "during", "V-high"): (1.05, 4.56), ("Rain", "during", 
             ("Snow", "after", "V-high"): (0.02, 1.44), ("Snow", "after", "5 GHz"): (0.04, 1.01)}   # slope, mean
 
 
-def storm_parts(min_rain_mm=10.0, min_snow_mm=1.0, min_steps=6):
-    """Storm parts and their steps from public labels (see above). Storms: the catalogue's rain storms with at least
+def storm_parts(source="paper", min_rain_mm=10.0, min_snow_mm=1.0, min_steps=6):
+    """Storm parts and their steps (see above). source="paper": data/storm_parts.csv. source="metar": from public
+    labels. Storms: the catalogue's rain storms with at least
     min_rain_mm and every snow / mixed storm with at least min_snow_mm at the gauges (median of NYC, LGA, JFK), in the
     winters (Nov-Apr). Returns (parts: event, cls, event_start, event_end, post_start, post_end, last_class;
     steps: event, cls, step_utc)."""
+    if source == "paper":
+        d = pd.read_csv(DATA / "storm_parts.csv", parse_dates=["step_start_utc", "event_start", "event_end", "post_start",
+                                                               "post_end"])
+        parts = d.drop_duplicates(["event", "cls"]).drop(columns="step_start_utc").reset_index(drop=True)
+        steps = d[["event", "cls", "step_start_utc"]].rename(columns={"step_start_utc": "step_utc"})
+        return parts, steps
     if "parts" in _cache:
         return _cache["parts"]
     ev = paper_events()

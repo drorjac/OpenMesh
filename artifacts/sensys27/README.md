@@ -1,8 +1,9 @@
 # Artifact: Opportunistic Urban Snowfall Sensing from Wireless Mesh Network Measurements (SenSys '27)
 
 A working environment for the paper's data: the controlled testbed experiments (Sec. 4) and the NYC Mesh link
-measurements (Sec. 3 and 5). All data come from public Zenodo records, downloaded by DOI on the first run and checked
-against a pinned md5; nothing but the borough outlines of the maps is stored here.
+measurements (Sec. 3 and 5). All measurements come from public Zenodo records, downloaded by DOI on the first run
+and checked against a pinned md5. Stored here: the borough outlines of the maps and the paper's storm selection for
+section 2.4c (times only).
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
 Badges sought: **Artifacts Available** and **Artifacts Evaluated - Functional**. Where the paper states a number, the
@@ -30,8 +31,14 @@ With Docker (the reference environment; give the engine 8 GB of memory):
 ```bash
 docker build -t sensys27-artifact .
 docker run --rm -v "$PWD/figures:/artifact/figures" -v sensys27-cache:/cache sensys27-artifact
-# interactive: add  -p 8888:8888  before the image name and append  jupyter lab --ip=0.0.0.0 --no-browser --allow-root
-# (port 8888 busy on your machine? use -p 8889:8888 and change the port in the printed link)
+```
+
+Interactive, in JupyterLab (open the printed `http://127.0.0.1:8888/lab?token=...` link; port 8888 busy on your
+machine? use `-p 8889:8888` and change the port in the link):
+
+```bash
+docker run --rm -p 8888:8888 -v "$PWD/figures:/artifact/figures" -v sensys27-cache:/cache sensys27-artifact \
+  jupyter lab --ip=0.0.0.0 --no-browser --allow-root
 ```
 
 Outputs go to `figures/`: figures (PNG, PDF), `results_experiments.csv` and `results_openmesh.csv` (item, name, value,
@@ -116,7 +123,7 @@ differ (the paper's value is printed next to each).
 | 2.2, 2.4a | two series mixing both directions of a path, and one Wave Nano path | each path in one direction, from 2.1.0; the Wave Nano path is not in the record |
 | 2.3b | its 15-min series of the 66 GHz radio | 15-min means of the record, which keeps fewer minutes |
 | 2.4b | an access point's own series (2.0.0) | cml 7, a 60 GHz link with data in all three events |
-| 2.4c | storm labels and ends from NYS Mesonet | METAR labels (`03` section 2), storm ends from METAR |
+| 2.4c | its storm parts (labels and ends from NYS Mesonet) and its per-link checks | its storm parts (`data/storm_parts.csv`, times only), a sublink counts with half of the steps; *your choice*: storm parts from METAR labels |
 | 2.4b (c) | 68 K / V sublinks | 101 (2.1.0 adds 60 GHz radios) |
 
 Not included: NYS Mesonet data and camera images (licensed; by request from [nysmesonet.org](https://www.nysmesonet.org)),
@@ -135,7 +142,8 @@ experiments.py               E1-E4
 pipeline.py                  choose, read, labels, wet / dry, baselines, wet antenna, k-R, sensors, maps
 explorer.py                  maps, events, one storm, the gauge failure
 openmesh.py                  the paper's analyses (2.1-2.5)
-data/                        nyc_boroughs.geojson: borough outlines for the maps (NYC Open Data)
+data/                        nyc_boroughs.geojson (borough outlines, NYC Open Data); storm_parts.csv (the paper's storm
+                             parts of 2.4c: times only)
 figures/, cache/             created by the run (outputs; downloaded records)
 ```
 
