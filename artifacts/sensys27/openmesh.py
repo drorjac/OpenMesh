@@ -7,7 +7,8 @@
     two_frequencies(), two_frequencies_events(), two_frequencies_gallery()   A4  Fig 12, the dual-band path, and every event both radios saw
     post_event()               A6  Fig 14 (b, c), post-event attenuation
 
-The few series the record lacks or holds only in part are read from data/ (README, "The files in data/").
+Every series comes from the public records, downloaded by DOI: OpenMesh v2.1.0, OpenMesh v1 (four traces of 2.3a) and the
+OpenMesh PWS record.
 """
 import colorsys
 import sys
@@ -26,23 +27,10 @@ from common import DATA, FIG, check, fetch
 
 
 
-# ---- Reader: the OpenMesh v2.1.0 record through its own package, plus two series it holds only in part -----------
+# ---- Reader: the OpenMesh v2.1.0 record through its own package (every link series comes from the record) ---------
 
 TZ = "America/New_York"
 om = None                                  # openmesh_tools, set by setup()
-
-# cml 173 (CCNY <-> Sugar Hill, 1855.8 m), 65.88 GHz radio received at Sugar Hill = the record's cml 173 sublink_3.
-# The record keeps fewer minutes of it than the 15-min series the paper used (data/, 67 % of its 15-min means
-# identical to the record's, the rest from more minutes); Fig 12 reads that series, as the paper.
-VBAND = ("173", "sublink_3")
-VBAND_CSV = DATA / "cml173_vband_65880.csv"
-
-# cml 381 sublink_1 (5916 -> its station 155, 66.96 GHz, 1821.9 m) starts in the record on 2024-04-03. Before that,
-# the access point's own series (OpenMesh 2.0.0 cml 18 sublink_1, which 2.1 drops because an access point's own series
-# is not one path) fills it: of the access point's four paths it matches this one best (where both exist, 69 % of
-# 148 k minutes within 1 dB, median -1 dB, r = 0.93). A best guess, not a measured assignment (README).
-FILL = {("381", "sublink_1"): (DATA / "cml381_s1_ap_2023-10_2024-04.csv.gz", "2024-04-03")}
-_FILL = {}
 
 
 def setup():
@@ -65,58 +53,20 @@ def _need():
 
 
 def sublink_meta(with_additional=False):
-    """links_metadata.csv of the record (every series of the artifact is on one of its sublinks)."""
-    m = _need().sublink_meta()
-    m["additional"] = False
-    return m
-
-
-def _fill_series(key):
-    if key not in _FILL:
-        f, cut = FILL[key]
-        s = pd.read_csv(f, index_col="time_utc", parse_dates=True)["rsl_dbm"]
-        _FILL[key] = s.loc[:pd.Timestamp(cut) - pd.Timedelta("1min")]
-    return _FILL[key]
-
-
-def fill(x):
-    """Add the FILL series to x (a loaded Dataset with rsl, or the rsl DataArray, any subset of the record) where x
-    has no value: the merge point of data/ into the record. Returns x unchanged when x holds none of the FILL keys."""
-    import xarray as xr
-    da = x["rsl"] if isinstance(x, xr.Dataset) else x
-    out = da
-    for key in FILL:
-        hit = (da.cml_id.astype(str) == key[0]) & (da.sublink_id == key[1])
-        if not bool(hit.any()):
-            continue
-        s = _fill_series(key)
-        t = pd.DatetimeIndex(da.time.values)
-        if t.size == 0 or t[0] > s.index[-1]:
-            continue
-        f = xr.DataArray(s.reindex(t).values.astype(da.dtype), coords={"time": da.time}, dims="time")
-        out = xr.where(hit & out.isnull() & f.notnull(), f, out)
-    out = out.transpose(*da.dims).assign_attrs(da.attrs)
-    if isinstance(x, xr.Dataset):
-        x = x.copy()
-        x["rsl"] = out
-        return x
-    return out
+    """links_metadata.csv of the record (every link series of the artifact is on one of its sublinks)."""
+    return _need().sublink_meta()
 
 
 def vband(start=None, end=None):
-    """The cml 173 V-band series as the paper: 15-min mean level (dBm), UTC index (from data/)."""
-    s = pd.read_csv(VBAND_CSV, index_col="time_utc", parse_dates=True)["rsl_dbm"]
-    return s.loc[start:end]
+    """cml 173's 65.88 GHz radio received at Sugar Hill (the record's sublink_3): 15-min mean level (dBm, UTC)."""
+    return level("173", "sublink_3", start, end).resample("15min").mean()
 
 
 def level(cml_id, sublink, start=None, end=None):
     """One sublink's level (dBm, UTC): the record's rsl where present (1-min era, to 2025-04-21), else rsl_avg
-    (the network's polling interval afterwards). For (173, sublink_3) the paper's 15-min series; for (381, sublink_1)
-    the record with the FILL series before 2024-04-03."""
-    if (str(cml_id), sublink) == VBAND:
-        return vband(start, end)
+    (the network's polling interval afterwards)."""
     x = _need().links([str(cml_id)], start, end, variables=("rsl", "rsl_avg"), sublinks=[sublink])
-    x = fill(x).isel(cml_id=0, sublink_id=0)
+    x = x.isel(cml_id=0, sublink_id=0)
     s = x.rsl.to_series().combine_first(x.rsl_avg.to_series()).dropna()
     return s[~s.index.duplicated()]
 
@@ -163,19 +113,26 @@ def ghcn(start=None, end=None):
     return g
 
 
-PWS_CSV = DATA / "pws_fig11_2024.csv"
-PWS_META = DATA / "pws_metadata.csv"
+_PWS = {}
 
 
 def pws(start, end, var="rainfall_amount"):
-    """Weather Underground PWS for the two Fig 11 events (data/pws_fig11_2024.csv, 37 stations, 5-min, UTC), one
-    column per station. rainfall_rate: mm/h; rainfall_amount: mm per 5 min; temperature: deg C; relative_humidity: %.
-    Extract of the OpenMesh PWS record (Zenodo 10.5281/zenodo.17508286, CC BY-NC 4.0, 2023-10 to 2024-07)."""
-    col = {"rainfall_rate": "rainfall_rate_mmh", "rainfall_amount": "rainfall_mm", "temperature": "temperature_c",
-           "relative_humidity": "relative_humidity_pct"}[var]
-    d = pd.read_csv(PWS_CSV, parse_dates=["time_utc"])
-    d = d[(d.time_utc >= pd.Timestamp(start)) & (d.time_utc <= pd.Timestamp(end))]
-    return d.pivot_table(index="time_utc", columns="station", values=col, aggfunc="first")
+    """The OpenMesh PWS record (Zenodo 10.5281/zenodo.17508286, CC BY-NC 4.0, 37 Weather Underground stations,
+    2023-10 to 2024-07), downloaded by DOI: one column per station, UTC. rainfall_rate: mm/h; rainfall_amount: mm per
+    step (5 min); temperature: deg C; relative_humidity: %."""
+    if var not in _PWS:
+        import netCDF4
+        import xarray as xr
+        f = fetch("pws") / "pws_wu_os.nc"
+        with netCDF4.Dataset(f) as n:                   # closed before xarray opens the groups (HDF5 handles)
+            groups = list(n.groups)
+        cols = {}
+        for g in groups:
+            with xr.open_dataset(f, group=g) as q:
+                cols[g] = q[var].isel(id=0).load().to_series()
+        _PWS[var] = pd.DataFrame(cols)
+    d = _PWS[var]
+    return d.loc[pd.Timestamp(start):pd.Timestamp(end)]
 
 
 def wet_bulb(t, rh):
@@ -228,7 +185,7 @@ def dataset_numbers():
 # (a)-(d) are NYS Mesonet camera frames (not public); only their times are marked here.
 # 
 # Links (top to bottom, as the paper):
-#   64.8 GHz 2.9 km   data/ series A1 (the paper's series: both directions of the record's cml 391, mixed; README)
+#   64.8 GHz 2.9 km   record cml 391, sublink_1 (the paper read a series mixing both directions; README)
 #   69.1 GHz 3.6 km   record cml 6,  sublink_1
 #   69.1 GHz 3.3 km   record cml 5,  sublink_1
 #   68.0 GHz 1.4 km   record cml 375, sublink_1
@@ -236,7 +193,7 @@ def dataset_numbers():
 # Precipitation: ASOS rate (NYC, LGA, JFK) and the METAR snow hours, from the record.
 
 STORM_LINKS = [  # (source, id, sublink, label, reference dBm)
-    ("additional", "A1", None, "64.8 GHz, 2.9 km (additional)", -66.0),
+    ("record", "391", "sublink_1", "64.8 GHz, 2.9 km", None),
     ("record", "6", "sublink_1", "69.1 GHz, 3.6 km", -61.0),
     ("record", "5", "sublink_1", "69.1 GHz, 3.3 km", -38.0),
     ("record", "375", "sublink_1", "68.0 GHz, 1.4 km", -51.0),
@@ -251,12 +208,6 @@ GAP = pd.Timedelta("15min")
 COLORS = ["#1b4f72", "#b03a2e", "#1e8449", "#7d3c98", "#b9770e"]
 
 
-def storm_additional(series):
-    """One of the two Feb 2026 V-band series of data/ (dBm, UTC, the network's 6-min polling)."""
-    a = pd.read_csv(DATA / "storm_2026-02_vband.csv", parse_dates=["time_utc"])
-    return a[a.series == series].set_index("time_utc").rsl_dbm.rename(series)
-
-
 def storm_series(links=STORM_LINKS, win=STORM_WIN, snow=STORM_SNOW):
     """Relative RSS of the links (ET, one column each): level minus the link's reference (dBm; when a link has none,
     the median of its level before the snowfall starts)."""
@@ -265,7 +216,7 @@ def storm_series(links=STORM_LINKS, win=STORM_WIN, snow=STORM_SNOW):
     for ln in links:
         src, i, sub, lab = ln[:4]
         ref = ln[4] if len(ln) > 4 else None
-        s = storm_additional(i).loc[a:b] if src == "additional" else level(i, sub, a, b)
+        s = level(i, sub, a, b)
         s = to_et(s)
         if ref is None:
             ref = float(s.loc[:pd.Timestamp(snow[0])].median())
@@ -345,7 +296,7 @@ def snowstorm_links(links=None, win=STORM_WIN, snow=STORM_SNOW, marks=STORM_MARK
 #            (0 / -20 / -40 / -60 dB), light trace 5 dB lower. Six traces from the record, four from OpenMesh v1
 #            (the ESSD record, 10.5281/zenodo.15287692; byte-identical to the file the paper used): those radios have no
 #            data in OpenMesh 2 for these dates.
-#   weather  ASOS (mean of the 5 stations) and PWS (mean of the stations, data/pws_fig11_2024.csv) rain rate, 10-min mean;
+#   weather  ASOS (mean of the 5 stations) and PWS (mean of the stations, the PWS record) rain rate, 10-min mean;
 #            T and T_w (Stull 2011) = mean of the network means. The paper also averages in NYS Mesonet (not public), and
 #            draws Mesonet precipitation and snow depth; here snow depth is the GHCN daily value of the NWS stations.
 #   shading  the paper's precipitation-type spans and event markers (set by hand from the METAR reports).
@@ -385,7 +336,7 @@ MULTIBAND_EVENTS = {
 MISSING = [
     "NYS Mesonet precipitation, temperature and snow depth: not public; T and T_w average ASOS and PWS only, snow depth is "
     "the GHCN daily value of the NWS stations (one value per day)",
-    "PWS: the public PWS record (37 stations, data/pws_fig11_2024.csv); the paper's PWS set is larger (quality-checked "
+    "PWS: the public PWS record (37 stations, by DOI); the paper's PWS set is larger (quality-checked "
     "merge of all feeds)",
 ]
 _V1 = {}
@@ -604,7 +555,7 @@ def dry_vs_wet_snow(events=None, name="dry_vs_wet_snow_four_bands"):
 
 # ---- A4: Fig 12, the dual-band path cml 173 (CCNY <-> Sugar Hill, 1855.8 m), and more dual-band events. ------------
 
-# 5.6 GHz: the record (cml 173, 5.56 GHz). ~66 GHz: the paper's 15-min series of cml 173 sublink_3 (data/; see VBAND).
+# 5.6 GHz: the record (cml 173, 5.56 GHz). ~66 GHz: the record's cml 173 sublink_3 (65.88 GHz), 15-min means.
 # Relative RSS = 15-min mean level - constant reference (dBm), as in the paper. Precipitation: mean of the ASOS 1-min
 # rates at NYC (Central Park), LGA and JFK, 30-min mean. The paper's Fig 12 also draws NYS Mesonet and PWS rates;
 # neither is in the record, so they are left out here.
@@ -628,12 +579,11 @@ DB_EV = {
 }
 TOL_DB, TOL_MMH = 0.25, 0.5
 RSS_LIM, PR_LIM = (-25, 3), (0, 11)
-BOTH = ("2023-10-29", "2026-04-30 23:59")     # the period both radios cover (the additional series ends in Apr 2026)
+BOTH = ("2023-10-29", "2026-04-30 23:59")     # the study period of the dual-band events
 
 
 def _l15(cml, sub, a, b):
-    s = level(cml, sub, a, b)
-    return s if (str(cml), sub) == VBAND else s.resample("15min").mean()   # the additional series is already 15-min
+    return level(cml, sub, a, b).resample("15min").mean()
 
 
 def db_data(ev):
@@ -683,7 +633,7 @@ def _pair(fig, box, x0, x1, d, rss_lim=RSS_LIM, pr_lim=PR_LIM, ylabels=True, fra
 
 def handles():
     return [Line2D([], [], color=COLS["c"], lw=1.4, label="5.6 GHz RSS (record)"),
-            Line2D([], [], color=COLS["v"], lw=1.4, label="~66 GHz RSS (data/)"),
+            Line2D([], [], color=COLS["v"], lw=1.4, label="~66 GHz RSS"),
             Line2D([], [], color=COLS["asos"], lw=1.4, label="ASOS (NYC, LGA, JFK)")]
 
 
@@ -850,8 +800,8 @@ def two_frequencies_gallery(df, n_rain=4, n_snow=4, pad="6h"):
 #   level    per sublink and step: mean of rsl_avg (rsl where rsl_avg is missing)
 #   baseline median of the dry steps in the 6 h before the event (the paper's Fig 14 run; wet = class steps +- 1 h)
 #   A        baseline - level; a link-event is kept with >= 60 % data during the event and in the first 6 h after
-#   (b)      sublink cml 381 sublink_1 (66.96 GHz, 1.82 km; the paper's key 16.1, OpenMesh 2.0.0 cml 18 at 1.30 km, which
-#            is the access point's own series, see FILL): the paper's three events, aligned at
+#   (b)      sublink cml 7 sublink_1 (68.04 GHz, 2.01 km; the paper used OpenMesh 2.0.0 cml 18, an access point's own
+#            series that 2.1.0 does not hold before Apr 2024): the paper's three events, aligned at
 #            the paper's event end (the METAR end shifted by the NYS Mesonet end: 0.58, 0.58 and 3.5 h, fixed here)
 #   (c)      K and V sublinks that saw at least one rain and one snow event (90th percentile of A during the event >=
 #            max(2 dB, 3 x the baseline spread)); share of their link-events with A >= that threshold, 1-h mean, 95 %
@@ -863,7 +813,7 @@ _SKIP = ("BL", "DR", "VC")
 SEVERITY = {"dry": 0, "rain": 1, "mixed": 2, "snow": 3}
 TO_SEVERITY = {"dry": "dry", "rain": "rain", "snowmix": "mixed", "other": "mixed", "snow": "snow"}
 POST_EVENT_PRE = "6h"
-POST_EVENT_LINK = ("381", "sublink_1", "66.96 GHz, 1.82 km")
+POST_EVENT_LINK = ("7", "sublink_1", "68.04 GHz, 2.01 km")   # the paper's link (2.0.0 cml 18) has no 2.1.0 data before Apr 2024
 POST_EVENT_EVENTS = {"rain": ("2024-06-30 20:00", 0.5833), "warm snow": ("2024-02-13 04:50", 0.5833),
                "cold snow": ("2024-01-16 01:00", 3.5)}          # start (UTC) and the paper's end shift (h)
 POST_EVENT_PAPER = {"Rain": {0: 12.6, 2: 6.5, 6: 5.3, 12: 3.8}, "Snow": {0: 39.3, 2: 32.0, 6: 13.1, 12: 10.2},
@@ -952,7 +902,7 @@ def kv_levels(min_ghz=20.0):
     ds = om.open_links()
     cols = {}
     for cml, q in m.groupby("cml_id"):
-        x = fill(ds[["rsl", "rsl_avg"]].sel(cml_id=[str(cml)], time=slice(g[0], g[-1] + STEP)).load()).isel(cml_id=0)
+        x = (ds[["rsl", "rsl_avg"]].sel(cml_id=[str(cml)], time=slice(g[0], g[-1] + STEP)).load()).isel(cml_id=0)
         for sub in q.sublink_id:
             v = x.rsl_avg.sel(sublink_id=sub).fillna(x.rsl.sel(sublink_id=sub)).to_series()
             cols[f"{cml}/{sub}"] = v.resample(STEP).mean().reindex(g)
@@ -1242,24 +1192,19 @@ def _save(fig, name):
 # ---- A5: Fig 14a, upper V-band links after the cold snow of 25-26 January 2026 ---------------------------------------
 # As the paper's figure script: the five links of the paper's panel (identified by matching the raw network archive),
 # relative RSS = level - 75th percentile of the plotted window, offset by 5 dB; recovery (red diamond) = the first
-# time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB. Three links are in the record
-# (cml 279, 12, 386); two come from data/coldsnow_2026-01_vband.csv (B3, a Wave Nano path not in the record, and B4, the
-# paper's series: both directions of the record's cml 388, mixed). Precipitation: ASOS mean of the 5 stations; T and
+# time after the snowy interval that the centred 1-h mean of relative RSS is >= -0.5 dB. The paper's paths that are in
+# the record: cml 279, 12, 386 and 388 (one direction; the paper read a series mixing both); its fifth path (a Wave
+# Nano link) is not in the record. Precipitation: ASOS mean of the 5 stations; T and
 # T_w from ASOS (the paper: NYS Mesonet).
 
 COLD_SNOW_WIN = ("2026-01-24 07:08", "2026-01-27 05:29")        # ET, as the paper
 COLD_SNOW_INTERVAL = ("2026-01-25 07:00", "2026-01-26 02:00")       # ET, the paper's snowy interval
 COLD_SNOW_LINKS = [  # (source, id, sublink, label)
     ("record", "279", "sublink_3", "67.0 GHz, 2.1 km"), ("record", "12", "sublink_1", "68.0 GHz, 4.4 km"),
-    ("record", "386", "sublink_1", "67.0 GHz, 1.6 km"), ("additional", "B3", None, "65.9 GHz, 2.8 km"),
-    ("additional", "B4", None, "65.9 GHz, 2.2 km")]
-COLD_SNOW_CSV = DATA / "coldsnow_2026-01_vband.csv"
+    ("record", "386", "sublink_1", "67.0 GHz, 1.6 km"), ("record", "388", "sublink_1", "65.9 GHz, 2.2 km")]
 
 
 def _cold_snow_series(src, i, sub, a, b):
-    if src == "additional":
-        d = pd.read_csv(COLD_SNOW_CSV, parse_dates=["time_utc"])
-        return d[d.series == i].set_index("time_utc").rsl_dbm.loc[a:b]
     return level(i, sub, a, b)
 
 
@@ -1313,14 +1258,14 @@ def cold_snow_recovery(links=None, win=COLD_SNOW_WIN, snow=COLD_SNOW_INTERVAL, p
         br = y.index.to_series().diff() > pd.Timedelta("15min")
         yy = pd.concat([y, pd.Series(np.nan, index=y.index[br.values] - pd.Timedelta("1min"))]).sort_index()
         ax.plot(yy.index, yy.values - OFF * i, color=COLORS[i % len(COLORS)], lw=0.9)
-        ax.text(x1 - pd.Timedelta("1h"), -OFF * i - 0.6, lab + (" (additional)" if src == "additional" else ""),
+        ax.text(x1 - pd.Timedelta("1h"), -OFF * i - 0.6, lab,
                 fontsize=8, ha="right", va="top", color=COLORS[i % len(COLORS)], path_effects=[pe.withStroke(linewidth=2.5, foreground="white")])
         sm = r.rolling("1h", center=True).mean().loc[s1:x1]
         ok = sm[sm >= -0.5]
         rec = ok.index[0] if len(ok) else pd.NaT
         if pd.notna(rec):
             ax.plot(rec, float(ok.iloc[0]) - OFF * i, marker="D", color="#d62728", ms=6, zorder=5)
-        rows.append(dict(link=lab, source=src if src == "additional" else f"cml {lid} {sub}",
+        rows.append(dict(link=lab, source=f"cml {lid} {sub}",
                          fade_db=round(float(r.loc[s0:s1].rolling("2h").median().min()), 1),
                          recovery=rec, recovery_h_after_end=round((rec - s1) / pd.Timedelta("1h"), 1)
                          if pd.notna(rec) else np.nan))
@@ -1345,63 +1290,79 @@ def cold_snow_recovery(links=None, win=COLD_SNOW_WIN, snow=COLD_SNOW_INTERVAL, p
     return t
 
 
-# ---- A7: Fig 15, attenuation vs. path length, during and after the event ----------------------------------------------
-# As the paper: its storm parts (a storm split into rain / wet snow / dry snow by 30-min labels), the 30-min intervals
-# of each part with a city rate >= 1 mm/h, and the post-event windows (rain: the first 30 min after the METAR end;
-# snow: the first hour after the all-clear end; only for the class of the storm's last labeled interval). The labels,
-# rates and all-clear ends come from NYS Mesonet (not public), so the paper's selected times are kept in
-# data/paper_fig15_parts.csv and data/paper_fig15_steps.csv (times only). Everything else is computed here from
-# the record: baseline = median of the dry 10-min steps in the 6 h before the storm (>= 3), A = baseline - level,
-# "during" = mean A over the selected steps (>= 6 steps), "after" = mean A over the post window. Upper V-band and
-# sub-6 GHz sublinks, without the paper's quality-check exclusions (data/paper_fig15_qc_excluded.csv: sublinks whose
-# series duplicates another, or V-band links that see none of their rain storms), and only the paper's sublinks
-# (data/paper_fig15_points.csv: the sublink x storm-part pairs that passed its link-event checks; ids of OpenMesh 2.0.0;
-# 2.0.0 cml 18 is read as cml 381 (FILL), and the ids 2.1.0 removed drop out). Each point: a sublink's mean over
-# the storm parts of the class (snow: wet and dry pooled); lines: least-squares fits.
+# ---- 2.4c, as the paper's Fig 15: attenuation vs. path length, during and after the event ---------------------------
+# The paper's method on public labels. Storms: the METAR event catalogue (paper_events). Each 10-min step of a storm is
+# labelled with the operational classes: rain, or snow split at T_w = -2 deg C (ASOS wet-bulb) into wet and dry snow
+# (mixed steps are left out). "During": the labelled steps with precipitation at the ASOS gauges, at least 6 per storm
+# part. "After": rain, the first 30 min after the storm's end; snow, the first hour; only for the class of the storm's
+# last labelled step. Baseline: the median of the dry 10-min steps in the 6 h before the storm (>= 3); A = baseline -
+# level. Upper V-band and sub-6 GHz sublinks with >= 50 % data in the selected steps. Each point: a sublink's mean over
+# the storm parts of a class (snow: wet and dry pooled); lines: least-squares fits. (The paper took the labels, rates
+# and storm ends from NYS Mesonet, which is not public; its values are printed next to these.)
 
 PATHLEN_BANDS = {"V-high": ("Upper V-band", "#C0392B", (63_000, 71_000)), "5 GHz": ("Sub-6 GHz", "#2E6FB0", (0, 6_000))}
-def paper_fig15_points():
-    """The paper's Fig 15 link x storm-part points (data/paper_fig15_points.csv, OpenMesh 2.0.0 ids) on the record's
-    ids: 2.0.0 cml 18 sublink_1 is read as cml 381 sublink_1 (FILL); points on sublinks the record no longer holds
-    (removed in 2.1.0 for no rain response) drop out. Returns (points, the dropped points)."""
-    pl = pd.read_csv(DATA / "paper_fig15_points.csv", dtype={"cml_id": str, "sublink_id": str}).dropna(subset=["cml_id"])
-    pl.loc[(pl.cml_id == "18") & (pl.sublink_id == "sublink_1"), "cml_id"] = "381"
-    have = set(zip(*[sublink_meta()[c].astype(str) for c in ("cml_id", "sublink_id")]))
-    keep = [(c, s) in have for c, s in zip(pl.cml_id, pl.sublink_id)]
-    return pl[keep].reset_index(drop=True), pl[[not k for k in keep]].reset_index(drop=True)
-
-
 PATHLEN_PAPER = {("Rain", "during", "V-high"): (1.05, 4.56), ("Rain", "during", "5 GHz"): (0.08, 0.88),
             ("Rain", "after", "V-high"): (-0.09, 0.66), ("Rain", "after", "5 GHz"): (0.03, 0.09),
             ("Snow", "during", "V-high"): (0.30, 3.31), ("Snow", "during", "5 GHz"): (0.09, 1.30),
             ("Snow", "after", "V-high"): (0.02, 1.44), ("Snow", "after", "5 GHz"): (0.04, 1.01)}   # slope, mean
 
 
-def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_paper_links=True, keys=None):
-    """Per sublink and storm part: during and after attenuation (the paper's Fig 15 table)."""
-    key = "a7" if parts is None and use_paper_links and keys is None else None
+def storm_parts(min_rain_mm=10.0, min_snow_mm=1.0, min_steps=6):
+    """Storm parts and their steps from public labels (see above). Storms: the catalogue's rain storms with at least
+    min_rain_mm and every snow / mixed storm with at least min_snow_mm at the gauges (median of NYC, LGA, JFK), in the
+    winters (Nov-Apr). Returns (parts: event, cls, event_start, event_end, post_start, post_end, last_class;
+    steps: event, cls, step_utc)."""
+    if "parts" in _cache:
+        return _cache["parts"]
+    ev = paper_events()
+    ph = city_phase()
+    _, Twb = asos_grid()
+    tw = Twb.median(axis=1)
+    g = asos_frame(ev.start.min(), ev.end.max(), ("NYC", "LGA", "JFK"), "rainfall_amount")
+    g10 = g.resample("10min").sum(min_count=1).median(axis=1)
+    parts, steps = [], []
+    for eid, e in ev.iterrows():
+        if e.start.month not in (11, 12, 1, 2, 3, 4):
+            continue
+        tot = float(g10.loc[e.start:e.end - STEP].sum())
+        if tot < (min_rain_mm if e.kind == "rain" else min_snow_mm):
+            continue
+        t = pd.date_range(e.start, e.end - STEP, freq=STEP)
+        c = ph.reindex(t)
+        lab = pd.Series(np.select([c.eq("rain"), c.eq("snow") & (tw.reindex(t) <= -2.0), c.eq("snow")],
+                                  ["rain", "dry snow", "wet snow"], ""), index=t)
+        wet = (g10.reindex(t) > 0).values
+        last = lab[lab != ""].iloc[-1] if (lab != "").any() else None
+        for cls in ("rain", "wet snow", "dry snow"):
+            st = t[(lab == cls).values & wet]
+            if len(st) < min_steps:
+                continue
+            post = {"rain": "30min", "wet snow": "1h", "dry snow": "1h"}[cls]
+            parts.append(dict(event=eid, cls=cls, event_start=e.start, event_end=e.end, last_class=cls == last,
+                              post_start=e.end, post_end=e.end + pd.Timedelta(post)))
+            steps += [dict(event=eid, cls=cls, step_utc=s) for s in st]
+    _cache["parts"] = (pd.DataFrame(parts), pd.DataFrame(steps))
+    return _cache["parts"]
+
+
+def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, keys=None):
+    """Per sublink and storm part: during and after attenuation (the table behind 2.4c)."""
+    if keys is not None and parts is None:               # your own sublinks: a subset of the default points
+        P = _path_length_points(min_steps=min_steps, min_cover=min_cover)
+        return P[P.key.isin(set(keys))].reset_index(drop=True)
+    key = "a7" if parts is None and keys is None else None
     if key and key in _cache:
         return _cache[key]
-    parts = parts if parts is not None else pd.read_csv(DATA / "paper_fig15_parts.csv",
-                                                         parse_dates=["event_start", "event_end", "post_start", "post_end"])
-    steps = steps if steps is not None else pd.read_csv(DATA / "paper_fig15_steps.csv", parse_dates=["step_utc"])
-    excl = pd.read_csv(DATA / "paper_fig15_qc_excluded.csv", dtype=str).dropna()
-    excl = set(excl.cml_id + "/" + excl.sublink_id)
-    meta = sublink_meta(with_additional=False)
+    if parts is None:
+        parts, steps = storm_parts()
+    meta = sublink_meta()
     meta["grp"] = None
     for g, (_, _, (lo, hi)) in PATHLEN_BANDS.items():
         meta.loc[(meta.frequency >= lo) & (meta.frequency < hi), "grp"] = g
     meta = meta.dropna(subset=["grp"])
     meta["key"] = meta.cml_id.astype(str) + "/" + meta.sublink_id
-    meta = meta[~meta.key.isin(excl)]
-    pts = None
-    if keys is not None:                       # your own sublinks ('cml/sublink'), with the coverage rule
+    if keys is not None:                       # your own sublinks ('cml/sublink')
         meta = meta[meta.key.isin(set(keys))]
-        use_paper_links = False
-    if use_paper_links:                        # the paper's link x storm-part points (its link-event checks)
-        pl, _ = paper_fig15_points()
-        pts = set(zip(pl.event, pl.cls, pl.cml_id + "/" + pl.sublink_id))
-        meta = meta[meta.key.isin({p_[2] for p_ in pts})]
     ph = city_phase()
     wetp = ph.isin(["rain", "snow", "mixed"]).rolling(6, min_periods=1).max().astype(bool)
     ds = om.open_links()
@@ -1411,11 +1372,13 @@ def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_
     rows = []
     for (eid, s0, e1), grp in parts.groupby(["event", "event_start", "event_end"]):
         w0, w1 = s0 - pd.Timedelta("6h"), max(e1, grp.post_end.max() if grp.post_end.notna().any() else e1) + STEP
-        x = fill(ds[["rsl", "rsl_avg"]].sel(time=slice(w0, w1)).load())
+        x = ds[["rsl", "rsl_avg"]].sel(time=slice(w0, w1)).load()
+        if x.sizes["time"] == 0:                          # a gap in the record: no link data around this storm
+            continue
         lv = x.rsl_avg.fillna(x.rsl).resample(time="10min").mean()
         t = pd.DatetimeIndex(lv.time.values)
         v = lv.values
-        pre = (t >= w0) & (t < s0) & ~wetp.reindex(t).fillna(True).values
+        pre = np.asarray((t >= w0) & (t < s0) & ~wetp.reindex(t).fillna(True).astype(bool).values, dtype=bool)
         with np.errstate(all="ignore"):
             npre = np.isfinite(v[:, :, pre]).sum(axis=2)
             base = np.where(npre >= 3, np.nanmedian(v[:, :, pre], axis=2), np.nan)
@@ -1432,9 +1395,7 @@ def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_
                     else np.zeros(len(t), bool)
                 aft = np.nanmean(A[:, :, pw], axis=2) if pw.any() else np.full(A.shape[:2], np.nan)
             for r, (c, k) in zip(meta.itertuples(), idx):
-                if pts is not None and (eid, part.cls, r.key) not in pts:
-                    continue
-                if (pts is not None or cov[c, k] >= min_cover) and np.isfinite(base[c, k]):
+                if cov[c, k] >= min_cover and np.isfinite(base[c, k]):
                     rows.append(dict(event=eid, cls=part.cls, key=r.key, grp=r.grp, L=r.length / 1e3,
                                      during=dur[c, k], after=aft[c, k]))
     P = pd.DataFrame(rows)
@@ -1443,11 +1404,10 @@ def _path_length_points(parts=None, steps=None, min_steps=6, min_cover=0.5, use_
     return P
 
 
-def path_length(name="attenuation_vs_path_length", parts=None, steps=None, bands=("V-high", "5 GHz"), use_paper_links=True,
-                keys=None):
-    """Fig 15 as a 2 x 2 grid (rows rain / snow, columns during / after). Defaults: the paper's storm parts and steps;
-    parts / steps: tables in the layout of data/paper_fig15_*.csv to use other storms. Saves figures/<name>.{png,pdf}."""
-    P = _path_length_points(parts, steps, use_paper_links=use_paper_links, keys=keys)
+def path_length(name="attenuation_vs_path_length", parts=None, steps=None, bands=("V-high", "5 GHz"), keys=None):
+    """2.4c as a 2 x 2 grid (rows rain / snow, columns during / after). Defaults: the storm parts of storm_parts();
+    parts / steps: your own tables in that layout. keys: your own sublinks. Saves figures/<name>.{png,pdf}."""
+    P = _path_length_points(parts, steps, keys=keys)
     fig, axs = plt.subplots(2, 2, figsize=(9, 6.2), sharex=True, sharey="col")
     res = {}
     for i, (lab, cs) in enumerate((("Rain", ["rain"]), ("Snow", ["wet snow", "dry snow"]))):
@@ -1474,7 +1434,7 @@ def path_length(name="attenuation_vs_path_length", parts=None, steps=None, bands
     fig.suptitle("Attenuation vs. path length; each point a sublink's storm average", x=0.01, ha="left",
                  fontsize=10)
     _save(fig, name)
-    if parts is None and steps is None and use_paper_links and keys is None:
+    if parts is None and steps is None and keys is None:
         for k, (sl, mean, n) in res.items():
             p_sl, p_mean = PATHLEN_PAPER[k]
             nm = f"{k[2]}, {k[0].lower()}, {k[1]}"
@@ -1486,32 +1446,17 @@ def path_length(name="attenuation_vs_path_length", parts=None, steps=None, bands
 
 # ---- Links used by a figure: table and map; your own choice as a link list ---------------------------------------------
 
-def _additional_meta():
-    """Metadata of the series in data/ (one row each): source 'additional', id, coordinates, frequency, length."""
-    rows = []
-    for f in ("storm_2026-02_vband_meta.csv", "coldsnow_2026-01_vband_meta.csv"):
-        m = pd.read_csv(DATA / f)
-        for r in m.itertuples():
-            rows.append(dict(source="additional", id=r.series, sublink=None, frequency=r.frequency, length=r.length,
-                             site_0_lat=r.site_0_lat, site_0_lon=r.site_0_lon, site_1_lat=r.site_1_lat,
-                             site_1_lon=r.site_1_lon))
-    return pd.DataFrame(rows).set_index("id")
-
-
 def link_table(links, start=None, end=None):
-    """The links of a figure as a table: source (record = OpenMesh v2.1.0, v1 = OpenMesh v1, additional = data/), id,
+    """The links of a figure as a table: source (record = OpenMesh v2.1.0, v1 = OpenMesh v1), id,
     sublink, label, band, frequency (GHz), length (km), coordinates; with start / end (UTC) also the share of 10-min
     steps with data in that window. links: tuples (source, id, sublink, label, ...)."""
-    meta = sublink_meta(with_additional=True).astype({"cml_id": str})
+    meta = sublink_meta().astype({"cml_id": str})
     meta = meta.set_index(["cml_id", "sublink_id"])
-    add = _additional_meta()
     rows = []
     for ln in links:
         src, i, sub, lab = ln[:4]
         src = "record" if src == "v2" else src
-        if src == "additional":
-            r = add.loc[i]
-        elif src == "v1":
+        if src == "v1":
             v = _V1.get("ds")
             if v is None:
                 v1_level(i, sub, "2024-01-01", "2024-01-01 00:01")
@@ -1528,10 +1473,7 @@ def link_table(links, start=None, end=None):
                    site_1_lon=float(r["site_1_lon"]))
         row["band"] = str(band(pd.Series([row["frequency_GHz"] * 1e3]))[0])
         if start is not None:
-            if src == "additional":
-                s = (storm_additional(i) if i.startswith("A") else _cold_snow_series("additional", i, None,
-                                                                                         start, end)).loc[start:end]
-            elif src == "v1":
+            if src == "v1":
                 s = v1_level(i, sub, start, end)
             else:
                 s = level(i, sub, start, end)
@@ -1560,7 +1502,7 @@ def draw_link_table(t, title=None, ax=None):
         if (t.band == b).any():
             ax.plot([], [], color=c, lw=2.5, label=b)
     if (t.source != "record").any():
-        ax.plot([], [], color="0.3", lw=2.5, ls="--", label="not in the record (v1 or data/)")
+        ax.plot([], [], color="0.3", lw=2.5, ls="--", label="OpenMesh v1 (not in 2.1.0 for these dates)")
     ax.legend(loc="lower right", fontsize=7)
     if title:
         ax.set_title(title, fontsize=10, loc="left")
@@ -1592,16 +1534,6 @@ def _capture(fn, name, *a, **k):
     for i, n in enumerate(new):
         _save(plt.figure(n), name if len(new) == 1 else f"{name}_{i + 1}")
     return res
-
-
-def network_overview():
-    """D1: the paths on a map by band, with the ASOS gauges and the PWS stations (PWS record), and the per-band
-    table. Saves figures/network_map and link_features_{1,2}. Uses the record's openmesh_tools.plots."""
-    from openmesh_tools import io as oio, plots
-    lm = oio.link_meta()
-    _capture(plots.network_map, "network_map", lm, pws_metadata=str(PWS_META))
-    _capture(plots.link_features, "link_features", lm, fontsize=11)
-    return plots.network_table(lm)
 
 
 def weather_overview():

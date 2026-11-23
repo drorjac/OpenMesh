@@ -159,7 +159,7 @@ def select(sel: Selection):
 def coverage(meta, start, end):
     """Share of 10-min steps with a value (rsl, else rsl_avg), per sublink of `meta`, in [start, end) UTC."""
     ds = om_.om.open_links()
-    x = om_.fill(ds[["rsl", "rsl_avg"]].sel(cml_id=sorted(set(meta.cml_id)), time=slice(start, end)).load())
+    x = (ds[["rsl", "rsl_avg"]].sel(cml_id=sorted(set(meta.cml_id)), time=slice(start, end)).load())
     if x.sizes["time"] == 0:                                  # no stamps at all in the window
         return pd.Series(0.0, index=meta.index)
     lv = x.rsl.fillna(x.rsl_avg).resample(time="10min").mean()
@@ -181,7 +181,7 @@ def levels(chosen, start, end):
     if k not in _LEVEL:
         ds = om_.om.open_links()
         cml = sorted(set(chosen.cml_id))
-        x = om_.fill(ds[["rsl", "rsl_avg"]].sel(cml_id=cml, time=slice(start, pd.Timestamp(end) - pd.Timedelta("1s")))
+        x = (ds[["rsl", "rsl_avg"]].sel(cml_id=cml, time=slice(start, pd.Timestamp(end) - pd.Timedelta("1s")))
                      .load())
         lv = x.rsl.fillna(x.rsl_avg)
         lv = lv.assign_coords(cml_id=lv.cml_id.astype(str))
@@ -195,7 +195,7 @@ def raw(cml, sub, start, end):
     """The record's three level variables of one sublink (DataFrame, UTC): rsl, rsl_avg, rsl_max."""
     ds = om_.om.open_links()
     x = ds[["rsl", "rsl_avg", "rsl_max"]].sel(cml_id=[str(cml)], sublink_id=[sub], time=slice(start, end)).load()
-    x = om_.fill(x).isel(cml_id=0, sublink_id=0)
+    x = (x).isel(cml_id=0, sublink_id=0)
     return x.to_dataframe()[["rsl", "rsl_avg", "rsl_max"]]
 
 
@@ -354,7 +354,7 @@ def nearby_wet(start, end, radius=15, min_links=3, min_cover=0.8):
     2025): 15-min minimum level, gaps of up to 1 h filled. Returns (wet DataFrame time x cml_id, number of paths)."""
     from pycomlink.processing.wet_dry.nearby_wetdry import nearby_wetdry, calc_distance_between_cml_endpoints
     ds = om_.om.open_links()
-    x = om_.fill(om_.om.io.select_top(ds.rsl.sel(time=slice(start, end))).load())
+    x = (om_.om.io.select_top(ds.rsl.sel(time=slice(start, end))).load())
     pmin = x.resample(time="15min").min()
     pmin = pmin.where(pmin.notnull().mean("time") > min_cover, drop=True).interpolate_na("time", limit=4)
     pmin = pmin.assign_coords(length=pmin.length / 1000)                  # the method expects km

@@ -27,7 +27,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent             # the artifact folder
 FIG = ROOT / "figures"                             # every figure and results table goes here
-DATA = ROOT / "data"                               # the series OpenMesh 2.1.0 lacks, and the paper's Fig 15 selection
+DATA = ROOT / "data"                               # the borough outlines of the maps (all data come by DOI)
 
 # ------------------------------------------------------------------------------------------- progress
 
