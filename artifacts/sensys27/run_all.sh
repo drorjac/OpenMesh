@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the notebooks headless. Figures and results tables go to figures/, the executed notebooks to
-# figures/executed/. The two Zenodo records are downloaded by DOI into cache/ on the first run (about 640 MB).
+# figures/executed/. Default: the bundled samples in data/ (no download). SENSYS27_DATA=full: the complete Zenodo
+# records by DOI into cache/ (about 635 MB, 4-7 min the first time).
 #   ./run_all.sh                 # all three notebooks
 #   ./run_all.sh 01_experiments  # one of them
 set -euo pipefail
@@ -19,5 +20,5 @@ python - <<'EOF'
 import pandas as pd, pathlib
 for p in sorted(pathlib.Path("figures").glob("results_*.csv")):
     d = pd.read_csv(p)
-    print(f"{p}: {len(d)} values, {int(d.paper.notna().sum())} with a paper value")
+    print(f"{p}: {len(d)} values")
 EOF

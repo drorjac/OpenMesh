@@ -1,4 +1,4 @@
-"""NYC Mesh links (paper Sec. 3 and 5) from the OpenMesh v2.1.0 record: the record's reader, the explorer's maps and
+"""NYC Mesh links from the OpenMesh v2.1.0 record: the record's reader, the explorer's maps and
 event tables (02 part 1, 03), and the paper's analyses (02 part 2).
 
     setup()               fetch the record by DOI (md5 checked) and import its reader, tools/openmesh_tools
@@ -287,8 +287,8 @@ def snowstorm_links(links=None, win=STORM_WIN, snow=STORM_SNOW, marks=STORM_MARK
         # still attenuated; at (d) all five are near baseline. (c) and (d) are read off the figure: reported only
         check("A2", "links fading >= 10 dB below their pre-storm median", int((t.min_during <= -10).sum()), (">=", 3))
         check("A2", "deepest fade during the snowfall", float(t.min_during.min()), unit="dB")
-        check("A2", "at (c), +-1 h: links >= 2 dB down (paper: top three notable)", int((t["at (c)"] <= -2).sum()))
-        check("A2", "at (d), +-1 h: links within 2 dB of baseline (paper: all five)", int((t["at (d)"] > -2).sum()))
+        check("A2", "at (c), +-1 h: links >= 2 dB down", int((t["at (c)"] <= -2).sum()))
+        check("A2", "at (d), +-1 h: links within 2 dB of baseline", int((t["at (d)"] > -2).sum()))
     FIG.mkdir(exist_ok=True)
     for ext in ("png", "pdf"):
         fig.savefig(FIG / f"{name}.{ext}", dpi=200, bbox_inches="tight")
@@ -521,9 +521,9 @@ def multiband_draw(ev, fig, x0f, w, left=True, E=None):
             continue
         m = min(vals)
         if ev == "jan" and kind == "snow":
-            check("A3", "jan: upper V-band min during dry snow (paper: minimal)", round(m, 1), (">=", -3.0), unit="dB")
+            check("A3", "jan: upper V-band min during dry snow", round(m, 1), (">=", -3.0), unit="dB")
         elif ev == "feb" and kind == "snow":
-            check("A3", "feb: upper V-band min during wet snow (paper: 10 to over 20)", round(m, 1), ("<=", -10.0),
+            check("A3", "feb: upper V-band min during wet snow", round(m, 1), ("<=", -10.0),
                   unit="dB")
         else:
             check("A3", f"{ev}: upper V-band min during {kind} spans", round(m, 1), unit="dB")
@@ -1112,22 +1112,22 @@ def post_event(link=POST_EVENT_LINK, events=POST_EVENT_EVENTS, keys=None, classe
         if "rain" in curves:
             x_, a_ = curves["rain"]
             below = x_[(x_ >= 0) & (pd.Series(a_).rolling(3, center=True, min_periods=1).median().values <= 1.0)]
-            check("A6", "(b) rain: hours from the end until A <= 1 dB (1-dB steps; paper: about 0.5)",
+            check("A6", "(b) rain: hours from the end until A <= 1 dB",
                   round(float(below.min()), 2) if len(below) else float("nan"), ("<=", 1.0), unit="h")
         if "warm snow" in curves:
-            check("A6", "(b) near-0 C snow: A at the end (paper ~11)", round(at(*curves["warm snow"], 0.0), 1), unit="dB")
-            check("A6", "(b) near-0 C snow: A at +2 h (paper ~3)", round(at(*curves["warm snow"], 2.0), 1), unit="dB")
+            check("A6", "(b) near-0 C snow: A at the end", round(at(*curves["warm snow"], 0.0), 1), unit="dB")
+            check("A6", "(b) near-0 C snow: A at +2 h", round(at(*curves["warm snow"], 2.0), 1), unit="dB")
         if "cold snow" in curves:
             for t in (2, 6, 11.5):
-                check("A6", f"(b) cold snow: A at +{t:g} h (paper 7-9)", round(at(*curves["cold snow"], t), 1),
+                check("A6", f"(b) cold snow: A at +{t:g} h", round(at(*curves["cold snow"], t), 1),
                       unit="dB")
-        check("A6", "(c) sublinks (paper: 68)", len(set(keys or post_event_study()[3])))
+        check("A6", "(c) sublinks", len(set(keys or post_event_study()[3])))
         for lab, ref in POST_EVENT_PAPER.items():
             for t, v in ref.items():
                 check("A6", f"(c) {lab}: % attenuated at +{t} h", round(100 * float(P[lab]["mean"][np.argmin(np.abs(h - t))]), 1),
                       v, 3.0, "%")
-        check("A6", "(c) storms, rain (paper: 97)", P["Rain"]["events"], 97, 10)
-        check("A6", "(c) storms, snow (paper: 15)", P["Snow"]["events"], 15, 3)
+        check("A6", "(c) storms, rain", P["Rain"]["events"], 97, 10)
+        check("A6", "(c) storms, snow", P["Snow"]["events"], 15, 3)
     return pd.DataFrame({lab: {t: round(100 * float(d["mean"][np.argmin(np.abs(h - t))]), 1)
                                for t in (-3, 0, 2, 6, 12)} for lab, d in P.items()})
 
@@ -1285,12 +1285,12 @@ def cold_snow_recovery(links=None, win=COLD_SNOW_WIN, snow=COLD_SNOW_INTERVAL, p
     t = pd.DataFrame(rows).set_index("link")
     if links is COLD_SNOW_LINKS or links == COLD_SNOW_LINKS:
         late = int((t.recovery_h_after_end.fillna(99) > 3).sum())
-        check("A5", "links recovering > 3 h after the snow ends (paper: hours, most links)", late, (">=", 3))
-        check("A5", "links not recovered in the window (paper: the bottom link)",
+        check("A5", "links recovering > 3 h after the snow ends", late, (">=", 3))
+        check("A5", "links not recovered in the window",
               int(t.recovery_h_after_end.isna().sum()), 1, 0)
         check("A5", "the link not recovered is the bottom one", "yes" if (t.recovery_h_after_end.isna().iloc[-1]
               and t.recovery_h_after_end.isna().sum() == 1) else "no", "yes")
-        check("A5", "air temperature max in the window (paper: below freezing)", round(float(T.loc[x0:x1].max()), 1),
+        check("A5", "air temperature max in the window", round(float(T.loc[x0:x1].max()), 1),
               ("<=", 0.0), unit="°C")
     _save(fig, name)
     return t
@@ -1757,10 +1757,14 @@ def density(chosen, box, highlight=("V-low", "V-high"), cell_km=0.5, name="explo
     for ax, (lab, m) in zip(axes, parts):
         boroughs(ax)
         xe, ye, D = path_density(m, box, cell_km=cell_km)
-        im = ax.pcolormesh(xe, ye, D, cmap="viridis", zorder=1)
-        for r in m.drop_duplicates("cml_id").itertuples():
-            ax.plot([r.site_0_lon, r.site_1_lon], [r.site_0_lat, r.site_1_lat], color="w", lw=0.5, alpha=0.7, zorder=2)
-        fig.colorbar(im, ax=ax, label=f"paths per km² ({cell_km} km cells)", shrink=0.8)
+        im = ax.pcolormesh(xe, ye, np.ma.masked_where(D <= 0, D), cmap="Greys", alpha=0.45, zorder=1)
+        if m is chosen:
+            draw_paths(ax, m, lw=0.8, zorder=2)
+        else:
+            draw_paths(ax, chosen[~chosen.band.isin(highlight)], lw=0.6, gray=True, zorder=2)
+            draw_paths(ax, m, lw=1.0, zorder=3)
+        ax.legend(handles=_legend(ax, chosen, None if m is chosen else highlight, None), loc="lower right", fontsize=7)
+        fig.colorbar(im, ax=ax, label=f"paths per km² ({cell_km} km cells, gray)", shrink=0.8)
         ax.set(xlim=(lon0, lon1), ylim=(lat0, lat1), aspect=ASP)
         ax.tick_params(labelsize=8)
         ax.set_title(f"{area_name}, {lab}: {m.cml_id.nunique()} paths", loc="left", fontsize=10)
@@ -1832,7 +1836,7 @@ def interactive_map(chosen, pws=None, radar=True, highlight=None):
     folium.Marker(COSMOS, tooltip="COSMOS testbed (01_experiments)", icon=folium.Icon(color="orange", icon="star")).add_to(fg)
     fg.add_to(m)
     if radar:
-        r0 = C.radar_day("rain", "2024-03-23")
+        r0 = C.radar_day("snow", "2024-02-13")           # the grid is the same every day; this day is in the samples
         lo, la = r0.lon.values, r0.lat.values
         fg = folium.FeatureGroup(name="radar grid (MRMS, 1 km)", show=False)
         for x in lo[::1]:
@@ -1863,7 +1867,7 @@ def features(chosen, name="explorer_features"):
     return t.reindex([b for b in C.BANDS if b in t.index]).round(2)
 
 
-def controls(sel, on_change):
+def controls(sel, on_change=None, pws=None):
     """ipywidgets to change the selection in JupyterLab (bands, frequency, area, length); on_change(sel) is called
     after every change. In a headless run the widgets are only printed: the cell's defaults are what runs."""
     try:
@@ -1877,6 +1881,11 @@ def controls(sel, on_change):
                       description="area")
     length = W.FloatRangeSlider(value=sel.length_km, min=0, max=20, step=0.1, description="km")
     out = W.Output()
+    if on_change is None:
+        def on_change(s):
+            from IPython.display import display
+            c = C.select(s)
+            display(features(c)); display(interactive_map(c, pws=pws))
 
     def update(_=None):
         sel.bands, sel.freq_ghz, sel.area, sel.length_km = bands.value, freq.value, area.value, length.value
@@ -1890,7 +1899,7 @@ def controls(sel, on_change):
 
 # ------------------------------------------------------------------------------------------------- events
 
-def events():
+def events(kind=None):
     """Every precipitation event of the three winters from the METAR class (the paper's catalogue): start / end
     (UTC), hours, kind (rain, mixed, wet snow, dry snow: the mean wet-bulb of the event above / at or below -2 deg C), mean temperature and wet-bulb, gauge total (mm, the
     median of the ASOS gauges with data in the event, liquid equivalent; days a gauge disagrees with its GHCN daily
@@ -1908,6 +1917,8 @@ def events():
     ev["start_et"] = (pd.DatetimeIndex(ev.start).tz_localize("UTC").tz_convert(TZ).strftime("%Y-%m-%d %H:%M"))
     cols = ["start", "end", "start_et", "hours", "kind", "T_mean", "Twb_mean", "gauge_mm", "gauges", "era", "radar_day",
             "f_rain", "f_mixed", "f_snow"]
+    if kind:
+        ev = ev[ev.kind == kind]
     return ev[cols].round(2)
 
 
@@ -1948,6 +1959,75 @@ def pick(ev, when=None, kind=None, radar=None, era=None, biggest=True):
         t = pd.Timestamp(when)
         return q.loc[(q.start - t).abs().idxmin()]
     return q.loc[q.gauge_mm.idxmax() if biggest else q.index[0]]
+
+
+# ------------------------------------------------------------------------------------------------- one link, one storm
+
+def show_link(link, start, end, sublinks=None, name="explorer_link"):
+    """One path: where it is (small map with the gauges) and the level of each of its sublinks from start to end (UTC).
+    Periods outside the bundled samples print the friendly line."""
+    m = C.sublinks()
+    m = m[m.cml_id == str(link)]
+    if m.empty:
+        print(f"cml {link}: no such path in the record")
+        return None
+    if sublinks:
+        m = m[m.sublink_id.isin(sublinks)]
+    lv = C.levels(m, start, end)
+    if lv is None or lv.dropna(how="all").empty:
+        if not C.full_only(f"cml {link}, {start} to {end}"):
+            print(f"cml {link}: no data from {start} to {end}")
+        return None
+    fig, (a0, a1) = plt.subplots(1, 2, figsize=(14, 3.6), gridspec_kw=dict(width_ratios=[1, 3]))
+    r = m.iloc[0]
+    pad = 0.04
+    box = (min(r.site_0_lat, r.site_1_lat) - pad, max(r.site_0_lat, r.site_1_lat) + pad,
+           min(r.site_0_lon, r.site_1_lon) - pad * ASP, max(r.site_0_lon, r.site_1_lon) + pad * ASP)
+    boroughs(a0)
+    draw_paths(a0, m, lw=2)
+    st = om.io.asos_stations()
+    a0.scatter(st.lon, st.lat, marker="^", s=60, c="k", zorder=5)
+    a0.set(xlim=box[2:], ylim=box[:2], aspect=ASP); a0.tick_params(labelsize=7)
+    a0.set_title(f"cml {link}: {r.length_km:.2f} km", loc="left", fontsize=10)
+    for k in lv.columns:
+        q = m.loc[k] if k in m.index else None
+        lab = k if q is None else f"{q.sublink_id}: {q.freq_ghz:.2f} GHz ({C.LABEL[q.band]})"
+        a1.plot(lv.index, lv[k], lw=0.9, label=lab)
+    a1.set_ylabel("level (dBm)"); a1.grid(alpha=.4); a1.legend(fontsize=8, loc="lower left")
+    a1.set_title(f"cml {link}, {start} to {end} UTC", loc="left", fontsize=10)
+    fig.tight_layout()
+    _save_png(fig, name)
+    return fig
+
+
+def storm_links(event, sel=None, min_coverage=0.8, pad_before="12h", pad_after="24h"):
+    """The links of `sel` (default: every band, one sublink per path) with at least min_coverage data around the
+    event; prints one line."""
+    from dataclasses import replace
+    win = (pd.Timestamp(event.start) - pd.Timedelta(pad_before), pd.Timestamp(event.end) + pd.Timedelta(pad_after))
+    links = C.select(replace(sel or C.Selection(), period=win, min_coverage=min_coverage))
+    print(f"{event.kind}, {event.start:%d %b %Y %H:%M} to {event.end:%H:%M} UTC, gauges {event.gauge_mm:.1f} mm; "
+          f"{len(links)} sublinks with >= {min_coverage:.0%} data")
+    return links
+
+
+def rain_estimate(links, event, pad_before="12h", pad_after="24h"):
+    """Event totals of the K / V links (the chain of common.run) next to the nearest gauge and, on a radar day, the
+    radar along the path: the median per band."""
+    kv = links[links.band.isin(["K", "V-low", "V-high"])]
+    a = pd.Timestamp(event.start) - pd.Timedelta(pad_before)
+    b = pd.Timestamp(event.end) + pd.Timedelta(pad_after)
+    res = C.run(kv, a, b, waa_model="leijnse")
+    tot = res.totals(event.start, event.end).rename("links (mm)").to_frame().join(kv[["band", "length_km", "lat", "lon"]])
+    st = om.io.asos_stations()
+    g = C.asos_rate(event.start, event.end, freq="1min").sum() / 60
+    tot["gauge (mm)"] = [g.get(C.nearest(st.loc[g.dropna().index], r.lat, r.lon)[0]) for r in tot.itertuples()]
+    if event.radar_day:
+        kind, day = event.radar_day.split()
+        rd = C.radar_day(kind, day)
+        tot["radar along the path (mm)"] = [float(C.radar_on_path(rd, kv.loc[k], "rainfall_amount_1h")
+                                                  .loc[event.start:event.end].sum()) for k in tot.index]
+    return tot.drop(columns=["lat", "lon"]).groupby("band").median(numeric_only=True).round(1)
 
 
 # ------------------------------------------------------------------------------------------------- one storm

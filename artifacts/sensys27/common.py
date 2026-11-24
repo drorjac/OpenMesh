@@ -321,14 +321,19 @@ def use_data(mode):
         _mode_file().write_text(mode)
     except OSError:
         pass
-    os.environ["SENSYS27_DATA"] = mode
-    return mode
+    _MODE[0] = mode
+    return data_mode()
+
+
+_MODE = [None]
 
 
 def data_mode():
-    m = os.environ.get("SENSYS27_DATA")
+    m = os.environ.get("SENSYS27_DATA")             # run_all.sh / docker run -e SENSYS27_DATA=full
     if m in ("sample", "full"):
         return m
+    if _MODE[0]:
+        return _MODE[0]
     try:
         m = _mode_file().read_text().strip()
     except OSError:
@@ -340,8 +345,13 @@ def full_only(what):
     """True (and one friendly line) when `what` needs the full records and the samples are in use."""
     if data_mode() == "full":
         return False
-    print(FULL_MSG.format(what=what))
+    if what not in _SAID:                           # once per section
+        print(FULL_MSG.format(what=what))
+        _SAID.add(what)
     return True
+
+
+_SAID = set()
 
 
 def needs_full(what):
@@ -357,6 +367,25 @@ def needs_full(what):
 
 
 SAMPLE_DIRS = {"openmesh": ROOT, "pws": ROOT / "data" / "weather" / "pws"}
+
+
+def _register_full_magic():
+    """%%full at the top of a notebook cell: the cell runs only with DATA = "full" (else one friendly line)."""
+    try:
+        from IPython import get_ipython
+        ip = get_ipython()
+    except ImportError:
+        return
+    if ip is None:
+        return
+
+    def full(line, cell):
+        if not full_only(line.strip() or "This cell"):
+            ip.run_cell(cell).raise_error()          # an error in full mode still fails the cell
+    ip.register_magic_function(full, "cell", "full")
+
+
+_register_full_magic()
 
 
 # =====================================================================================================================

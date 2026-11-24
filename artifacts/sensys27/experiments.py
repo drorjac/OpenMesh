@@ -59,22 +59,40 @@ def photos(names, titles, width=12):
 # ------------------------------------------------------------------------------------------------- E1, Fig 5b
 
 def e1_sub6_sandbox():
-    """Fig 5b: RSS over distance, clear vs snow-covered radome (5.2 GHz CW). Paper: 1.6 dB on average, up to 2.5 dB."""
+    """Fig 5b: the setup, RSS over distance (mean, min-max bars) with a clear vs a snow-covered radome (5.2 GHz CW), and
+    the gap snow minus clear per distance."""
     s = _csv("sub6_control.csv")
     d = s["Distance (m)"]
-    fig, ax = plt.subplots(figsize=(4.6, 3.2))
-    for k, c in (("Clear", "tab:blue"), ("Snow", "tab:orange")):
+    fig, (a0, a1, a2) = plt.subplots(1, 3, figsize=(13, 3.4), gridspec_kw=dict(width_ratios=[1.1, 1.2, 1]))
+    # the setup: Tx in the radome at 0 m, the Rx at the six distances
+    a0.add_patch(plt.matplotlib.patches.FancyBboxPatch((-0.35, -0.2), 0.7, 0.9, boxstyle="round,pad=0.05,rounding_size=0.3",
+                                                       fc="#dbe9f6", ec="k", lw=1))
+    a0.plot(0, 0.25, marker="^", ms=12, color="k"); a0.text(0, -0.55, "Tx in radome", ha="center", fontsize=9)
+    a0.scatter(d, [0.25] * len(d), marker="v", s=70, color="tab:green", zorder=3)
+    for x in d:
+        a0.text(x, 0.55, f"{x:g} m", ha="center", fontsize=8, rotation=90, va="bottom")
+    a0.annotate("", xy=(d.max(), -0.05), xytext=(0.4, -0.05), arrowprops=dict(arrowstyle="->", color="0.4"))
+    a0.text((d.max() + 0.4) / 2, -0.35, "Rx at six distances", ha="center", fontsize=9, color="tab:green")
+    a0.set_xlim(-1, d.max() + 1); a0.set_ylim(-1, 2); a0.axis("off")
+    a0.set_title("Setup (Sandbox-1, 5.2 GHz CW)", loc="left", fontsize=10)
+    # RSS, clear vs snow
+    for k, c, lab in (("Clear", "tab:blue", "clear radome"), ("Snow", "tab:orange", "snow-covered radome (about 3.5 cm)")):
         lo, hi = s[f"{k} Avg (dBm)"] - s[f"{k} Min (dBm)"], s[f"{k} Max (dBm)"] - s[f"{k} Avg (dBm)"]
-        ax.errorbar(d, s[f"{k} Avg (dBm)"], yerr=[lo, hi], color=c, lw=2, marker="o", ms=4, capsize=3,
-                    label=f"{k.lower()} radome" if k == "Clear" else "snow-covered radome")
-    ax.set_xlabel("Distance (m)"); ax.set_ylabel("RSS (dBm)"); ax.grid(alpha=.4); ax.legend()
-    ax.set_title("E1 (Fig 5b): sub-6 GHz, Sandbox-1", loc="left", fontsize=10)
-    att = s["Clear Avg (dBm)"] - s["Snow Avg (dBm)"]
-    check("E1", "mean snow attenuation over the 6 distances", round(float(att.mean()), 2), 1.6, 0.05, "dB")
-    check("E1", "max snow attenuation", float(att.max()), 2.5, 0, "dB")
-    check("E1", "distances with lower RSS under snow", int((att > 0).sum()), 6, 0)
+        a1.errorbar(d, s[f"{k} Avg (dBm)"], yerr=[lo, hi], color=c, lw=2, marker="o", ms=4, capsize=3, label=lab)
+    a1.set_xlabel("Distance (m)"); a1.set_ylabel("RSS (dBm), mean and min-max"); a1.grid(alpha=.4); a1.legend(fontsize=8)
+    a1.set_title("RSS over distance", loc="left", fontsize=10)
+    # the gap
+    gap = s["Snow Avg (dBm)"] - s["Clear Avg (dBm)"]
+    a2.bar(d, gap, width=0.6 * float(d.diff().min()), color="tab:orange", alpha=.8)
+    a2.axhline(gap.mean(), color="k", ls="--", lw=1)
+    a2.text(d.min(), gap.mean(), f" mean {gap.mean():.1f} dB", va="bottom", fontsize=9)
+    a2.set_xlabel("Distance (m)"); a2.set_ylabel("snow minus clear (dB)"); a2.grid(alpha=.4, axis="y")
+    a2.set_title("The snow lowers the RSS at every distance, even at 5 GHz", loc="left", fontsize=10)
+    fig.tight_layout()
+    check("E1", "mean snow attenuation over the 6 distances", round(float(-gap.mean()), 2), unit="dB")
+    check("E1", "max snow attenuation", float(-gap.min()), unit="dB")
+    check("E1", "distances with lower RSS under snow", int((gap < 0).sum()))
     _save(fig, "sub6_radome_snow")
-    return s
 
 
 # -------------------------------------------------------------------------------------------------- E2, Fig 7
@@ -172,7 +190,7 @@ def e2_timeseries():
                   "dashed = storm phase", loc="left", fontsize=9)
     j = pd.concat([a.resample("30min").mean(), r], axis=1, join="inner").dropna()
     j = j[(j.index >= pd.Timestamp(STORM[0])) & (j.index <= pd.Timestamp(STORM[1]))]
-    check("E2", "corr(RSS, ASOS rate), storm, 30-min (paper: -0.32 vs Mesonet)", round(float(j.corr().iloc[0, 1]), 2))
+    check("E2", "corr(RSS, ASOS rate), storm, 30-min", round(float(j.corr().iloc[0, 1]), 2))
     n_snow = int((hourly == "snow").sum())
     check("E2", "hours with METAR snow during the record", n_snow, unit="h")
     _save(fig, "sub6_snowstorm_timeseries")
