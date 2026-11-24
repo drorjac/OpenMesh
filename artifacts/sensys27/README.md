@@ -101,11 +101,11 @@ README.md  Dockerfile  run_all.sh  requirements.txt
 01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
 02_openmesh_explorer.ipynb   the workspace (1.1-1.7), then Sec 3 and 5 with the paper's links (2.1-2.5)
 03_storm_workflow.ipynb      storms, METAR labels, the chain, sensors, rain maps, snow
-common.py                    download by DOI (md5, resume, progress), results table, step timers
-experiments.py               E1-E4
-pipeline.py                  choose, read, labels, wet / dry, baselines, wet antenna, k-R, sensors, maps
-explorer.py                  maps, events, one storm, the gauge failure
-openmesh.py                  the paper's analyses (2.1-2.5)
+common.py                    download by DOI (md5, resume, progress), results table, step timers; the chain of 02 / 03:
+                             choose, read, METAR labels, wet / dry, baselines, wet antenna, k-R, sensors
+experiments.py               E1-E4 (01)
+openmesh.py                  the record's reader; maps, events, one storm, gauge failure, rain maps; the paper's
+                             analyses (2.1-2.5)
 data/                        nyc_boroughs.geojson (borough outlines, NYC Open Data); storm_parts.csv (the paper's storm
                              parts of 2.4c: times only)
 figures/, cache/             created by the run (outputs; downloaded records)
