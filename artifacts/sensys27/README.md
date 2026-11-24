@@ -98,6 +98,15 @@ Not included: NYS Mesonet data and camera images (Figs 10a-d, licensed; [nysmeso
 Weather Underground data after 2024-07 (own API key needed), the classifier of Sec. 6 (Fig 16, Tables 3-4) and the
 scatter plots of Fig 13.
 
+## Checks before submission
+
+- Clean Docker run (image built with no cache, empty data volume, Colima with 8 GB on an ARM laptop): build 172 s, run 13 min
+  (01, 02 and 03 one after the other, the OpenMesh download included), exit 0, no error cells, nothing on stderr.
+- After the code was regrouped into three modules: the same `results_experiments.csv` and `results_openmesh.csv`, byte for
+  byte.
+- 01 alone, with an empty cache and no network: about 10 s, no error.
+- An anonymity check over every file of the zip (text and images) before packing.
+
 ## Layout
 
 ```
