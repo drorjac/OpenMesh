@@ -145,9 +145,9 @@ def e2_timeseries():
     public); the ASOS rate here is liquid equivalent from heated gauges, so it is a different quantity."""
     from openmesh import metar_type
     a = _csv("COSMOS_sub6_storm_02-22-2026.csv", index_col="Time (UTC)", parse_dates=True)["RSS (dB)"]
-    g = pd.read_csv(DATA / "asos_1min_2026-02-22.csv", index_col="time", parse_dates=True)
+    g = pd.read_csv(DATA / "weather" / "asos_1min_2026-02-22.csv", index_col="time", parse_dates=True)
     r = (g * 60.0).mean(axis=1).resample("30min").mean()
-    m = pd.read_csv(DATA / "metar_2026-02-22.csv", parse_dates=["time"])
+    m = pd.read_csv(DATA / "weather" / "metar_2026-02-22.csv", parse_dates=["time"])
     m["kind"] = m.present_weather.map(metar_type)
     hourly = m.dropna(subset=["kind"]).groupby(m.time.dt.floor("h")).kind.agg(lambda k: k.value_counts().index[0])
     et = _to_et

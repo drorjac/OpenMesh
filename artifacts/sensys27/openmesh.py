@@ -36,11 +36,14 @@ TZ = "America/New_York"
 om = None                                  # openmesh_tools, set by setup()
 
 
-def setup():
-    """Fetch the record (by DOI, md5-checked) and import its openmesh_tools. Returns the record folder."""
+def setup(data=None):
+    """data = "sample" (the bundled samples, no download) or "full" (the record by DOI, md5-checked); None keeps the
+    current choice (C.data_mode()). Imports the record's reader, openmesh_tools. Returns the data folder."""
     global om
+    if data is not None:
+        C.use_data(data)
     rec = fetch("openmesh")
-    tools = str(rec / "tools")
+    tools = str(rec / "tools") if (rec / "tools").is_dir() else str(rec / "data")
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import openmesh_tools

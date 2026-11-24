@@ -1,0 +1,2 @@
+file,kind,day,asos_median_mm,rain_share,snow_share,radar_mean_mm,radar_max_mm,lat_min,lat_max,lon_min,lon_max,grid_deg,n_lat,n_lon,products,kokx_file,kokx_products,kokx_stamps_hhc,kokx_stamps_n0b,stamps_10min
+openmesh_radar_snow_2024-02-13.nc,snow,2024-02-13,16.51,0.141,0.805,17.3,29.7,40.485,40.925,-74.265,-73.685,0.01,45,59,MultiSensor_QPE_01H_Pass2 (1 h); RadarOnly_QPE_15M (15 min); PrecipFlag (10 min),openmesh_radar_kokx_snow_2024-02-13.nc,HHC (hybrid scan); N0B (0.5 deg) (10 min),145,144,145

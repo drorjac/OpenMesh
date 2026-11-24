@@ -1,0 +1,67 @@
+date,ghcn_id,asos_id,network,day_start_utc,day_end_utc,day_ends,precipitation_mm,snowfall_mm,snow_depth_mm,tmax_c,tmin_c,prcp_mflag,prcp_qflag,prcp_sflag,snow_mflag,snow_qflag,snow_sflag,snwd_mflag,snwd_qflag,snwd_sflag,obs_hhmm
+2024-01-16,US1NJBG0018,,CoCoRaHS,2024-01-15 12:00,2024-01-16 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",4.6,30.0,30.0,,,,,N,,,N,,,N,
+2024-02-13,US1NJBG0018,,CoCoRaHS,2024-02-12 12:00,2024-02-13 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",19.1,89.0,89.0,,,,,N,,,N,,,N,
+2024-02-14,US1NJBG0018,,CoCoRaHS,2024-02-13 12:00,2024-02-14 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",4.1,38.0,64.0,,,,,N,,,N,,,N,
+2026-01-25,US1NJBG0018,,CoCoRaHS,2026-01-24 12:00,2026-01-25 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",4.6,76.0,76.0,,,,,N,,,N,,,N,
+2026-01-26,US1NJBG0018,,CoCoRaHS,2026-01-25 12:00,2026-01-26 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",40.9,274.0,351.0,,,,,N,,,N,,,N,
+2026-01-27,US1NJBG0018,,CoCoRaHS,2026-01-26 12:00,2026-01-27 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",0.0,0.0,254.0,,,T,,N,T,,N,,,N,
+2026-02-22,US1NJBG0018,,CoCoRaHS,2026-02-21 12:00,2026-02-22 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",0.8,0.0,0.0,,,,,N,T,,N,T,,N,
+2026-02-23,US1NJBG0018,,CoCoRaHS,2026-02-22 12:00,2026-02-23 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",,554.0,,,,,,,,,N,,,,
+2026-02-24,US1NJBG0018,,CoCoRaHS,2026-02-23 12:00,2026-02-24 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",,18.0,445.0,,,,,,,,N,,,N,
+2024-02-13,US1NJHD0023,,CoCoRaHS,2024-02-12 12:00,2024-02-13 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",7.6,51.0,51.0,,,,,N,,,N,,,N,
+2024-02-14,US1NJHD0023,,CoCoRaHS,2024-02-13 12:00,2024-02-14 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",11.4,71.0,51.0,,,,,N,,,N,,,N,
+2026-01-26,US1NJHD0023,,CoCoRaHS,2026-01-25 12:00,2026-01-26 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",,,216.0,,,,,,,,,,,N,
+2026-01-27,US1NJHD0023,,CoCoRaHS,2026-01-26 12:00,2026-01-27 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",0.0,0.0,216.0,,,T,,N,T,,N,,,N,
+2026-02-22,US1NJHD0023,,CoCoRaHS,2026-02-21 12:00,2026-02-22 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",0.5,0.0,0.0,,,,,N,T,,N,,,N,
+2026-02-23,US1NJHD0023,,CoCoRaHS,2026-02-22 12:00,2026-02-23 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",29.2,419.0,419.0,,,,,N,,,N,,,N,
+2026-02-24,US1NJHD0023,,CoCoRaHS,2026-02-23 12:00,2026-02-24 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",19.1,165.0,470.0,,,,,N,,,N,,,N,
+2024-01-16,US1NYQN0033,,CoCoRaHS,2024-01-15 12:00,2024-01-16 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",4.8,51.0,51.0,,,,,N,,,N,,,N,
+2024-01-17,US1NYQN0033,,CoCoRaHS,2024-01-16 12:00,2024-01-17 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",5.3,,,,,,,N,,,,,,,
+2024-02-13,US1NYQN0033,,CoCoRaHS,2024-02-12 12:00,2024-02-13 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",6.4,20.0,,,,,,N,,,N,,,,
+2024-02-14,US1NYQN0033,,CoCoRaHS,2024-02-13 12:00,2024-02-14 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",17.8,124.0,,,,,,N,,,N,,,,
+2026-01-25,US1NYQN0033,,CoCoRaHS,2026-01-24 12:00,2026-01-25 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",1.0,20.0,,,,,,N,,,N,,,,
+2026-01-26,US1NYQN0033,,CoCoRaHS,2026-01-25 12:00,2026-01-26 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",44.5,305.0,,,,,,N,,,N,,,,
+2026-01-27,US1NYQN0033,,CoCoRaHS,2026-01-26 12:00,2026-01-27 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",0.0,0.0,,,,T,,N,T,,N,,,,
+2026-02-22,US1NYQN0033,,CoCoRaHS,2026-02-21 12:00,2026-02-22 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",0.0,,,,,T,,N,,,,,,,
+2026-02-23,US1NYQN0033,,CoCoRaHS,2026-02-22 12:00,2026-02-23 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",45.5,432.0,,,,,,N,,,N,,,,
+2026-02-24,US1NYQN0033,,CoCoRaHS,2026-02-23 12:00,2026-02-24 12:00,"07:00 local time (assumed, CoCoRaHS protocol)",11.4,127.0,559.0,,,,,N,,,N,,,N,
+2024-01-16,USW00014732,LGA,NWS first-order,2024-01-16 05:00,2024-01-17 05:00,24:00 local standard time,8.4,51.0,50.0,0.0,-4.9,,,W,,,W,,,W,2400.0
+2024-01-17,USW00014732,LGA,NWS first-order,2024-01-17 05:00,2024-01-18 05:00,24:00 local standard time,0.0,0.0,30.0,-3.8,-7.1,,,W,,,W,,,W,2400.0
+2024-02-13,USW00014732,LGA,NWS first-order,2024-02-13 05:00,2024-02-14 05:00,24:00 local standard time,16.3,84.0,30.0,5.0,0.6,,,W,,,W,,,W,2400.0
+2024-02-14,USW00014732,LGA,NWS first-order,2024-02-14 05:00,2024-02-15 05:00,24:00 local standard time,0.0,0.0,30.0,3.9,-1.0,,,W,,,W,,,W,2400.0
+2026-01-25,USW00014732,LGA,NWS first-order,2026-01-25 05:00,2026-01-26 05:00,24:00 local standard time,29.2,246.0,25.0,-4.4,-11.7,,,1,,,1,,,1,2400.0
+2026-01-26,USW00014732,LGA,NWS first-order,2026-01-26 05:00,2026-01-27 05:00,24:00 local standard time,3.3,10.0,229.0,-2.8,-7.2,,,1,,,1,,,1,2400.0
+2026-01-27,USW00014732,LGA,NWS first-order,2026-01-27 05:00,2026-01-28 05:00,24:00 local standard time,0.0,0.0,229.0,-5.6,-8.9,T,,1,T,,1,,,1,2400.0
+2026-02-22,USW00014732,LGA,NWS first-order,2026-02-22 05:00,2026-02-23 05:00,24:00 local standard time,11.7,206.0,0.0,1.7,-0.6,,,1,,,1,,,1,2400.0
+2026-02-23,USW00014732,LGA,NWS first-order,2026-02-23 05:00,2026-02-24 05:00,24:00 local standard time,38.6,389.0,381.0,2.2,-1.7,,,1,,,1,,,1,2400.0
+2026-02-24,USW00014732,LGA,NWS first-order,2026-02-24 05:00,2026-02-25 05:00,24:00 local standard time,0.0,0.0,508.0,0.6,-3.9,,,1,,,1,,,1,2400.0
+2024-01-16,USW00014734,EWR,NWS first-order,2024-01-16 05:00,2024-01-17 05:00,24:00 local standard time,6.1,43.0,50.0,0.0,-5.5,,,,,,,,,,
+2024-01-17,USW00014734,EWR,NWS first-order,2024-01-17 05:00,2024-01-18 05:00,24:00 local standard time,0.0,0.0,30.0,-3.2,-8.2,,,,,,,,,,
+2024-02-13,USW00014734,EWR,NWS first-order,2024-02-13 05:00,2024-02-14 05:00,24:00 local standard time,14.7,124.0,30.0,5.6,0.6,,,,,,,,,,
+2024-02-14,USW00014734,EWR,NWS first-order,2024-02-14 05:00,2024-02-15 05:00,24:00 local standard time,0.0,0.0,50.0,3.9,-1.0,,,,,,,,,,
+2026-01-25,USW00014734,EWR,NWS first-order,2026-01-25 05:00,2026-01-26 05:00,24:00 local standard time,34.3,292.0,25.0,-5.6,-11.7,,,,,,,,,,
+2026-01-26,USW00014734,EWR,NWS first-order,2026-01-26 05:00,2026-01-27 05:00,24:00 local standard time,0.0,5.0,229.0,-1.7,-7.8,,,,,,,,,,
+2026-01-27,USW00014734,EWR,NWS first-order,2026-01-27 05:00,2026-01-28 05:00,24:00 local standard time,0.0,0.0,203.0,-5.0,-10.6,,,,,,,,,,
+2026-02-22,USW00014734,EWR,NWS first-order,2026-02-22 05:00,2026-02-23 05:00,24:00 local standard time,22.4,257.0,0.0,5.0,-0.6,,,,,,,,,,
+2026-02-23,USW00014734,EWR,NWS first-order,2026-02-23 05:00,2026-02-24 05:00,24:00 local standard time,31.5,351.0,457.0,2.8,-1.7,,,,,,,,,,
+2026-02-24,USW00014734,EWR,NWS first-order,2026-02-24 05:00,2026-02-25 05:00,24:00 local standard time,0.0,0.0,533.0,0.6,-5.6,,,,,,,,,,
+2024-01-16,USW00094728,NYC,NWS first-order,2024-01-16 05:00,2024-01-17 05:00,24:00 local standard time,7.1,33.0,30.0,0.0,-5.5,,,W,,,W,,,W,2400.0
+2024-01-17,USW00094728,NYC,NWS first-order,2024-01-17 05:00,2024-01-18 05:00,24:00 local standard time,0.0,0.0,30.0,-4.3,-8.2,,,W,,,W,,,W,2400.0
+2024-02-13,USW00094728,NYC,NWS first-order,2024-02-13 05:00,2024-02-14 05:00,24:00 local standard time,19.6,81.0,30.0,5.0,0.6,,,W,,,W,,,W,2400.0
+2024-02-14,USW00094728,NYC,NWS first-order,2024-02-14 05:00,2024-02-15 05:00,24:00 local standard time,0.0,0.0,50.0,3.3,-1.6,T,,W,T,,W,,,W,2400.0
+2026-01-25,USW00094728,NYC,NWS first-order,2026-01-25 05:00,2026-01-26 05:00,24:00 local standard time,45.7,290.0,25.0,-5.6,-12.2,,,1,,,1,,,1,2400.0
+2026-01-26,USW00094728,NYC,NWS first-order,2026-01-26 05:00,2026-01-27 05:00,24:00 local standard time,0.5,0.0,229.0,-2.8,-8.3,,,1,T,,1,,,1,2400.0
+2026-01-27,USW00094728,NYC,NWS first-order,2026-01-27 05:00,2026-01-28 05:00,24:00 local standard time,0.0,0.0,203.0,-5.6,-9.4,,,1,,,1,,,1,2400.0
+2026-02-22,USW00094728,NYC,NWS first-order,2026-02-22 05:00,2026-02-23 05:00,24:00 local standard time,21.1,224.0,0.0,3.9,-1.1,,,1,,,1,,,1,2400.0
+2026-02-23,USW00094728,NYC,NWS first-order,2026-02-23 05:00,2026-02-24 05:00,24:00 local standard time,26.9,277.0,356.0,1.7,-2.2,,,1,,,1,,,1,2400.0
+2026-02-24,USW00094728,NYC,NWS first-order,2026-02-24 05:00,2026-02-25 05:00,24:00 local standard time,0.0,0.0,356.0,-0.6,-5.0,,,1,,,1,,,1,2400.0
+2024-01-16,USW00094789,JFK,NWS first-order,2024-01-16 05:00,2024-01-17 05:00,24:00 local standard time,9.1,33.0,50.0,0.0,-5.5,,,W,,,W,,,W,2400.0
+2024-01-17,USW00094789,JFK,NWS first-order,2024-01-17 05:00,2024-01-18 05:00,24:00 local standard time,0.0,0.0,30.0,-4.3,-7.7,,,W,,,W,,,W,2400.0
+2024-02-13,USW00094789,JFK,NWS first-order,2024-02-13 05:00,2024-02-14 05:00,24:00 local standard time,16.5,107.0,0.0,3.9,0.0,,,W,,,W,T,,W,2400.0
+2024-02-14,USW00094789,JFK,NWS first-order,2024-02-14 05:00,2024-02-15 05:00,24:00 local standard time,0.0,0.0,50.0,3.3,-2.1,,,W,,,W,,,W,2400.0
+2026-01-25,USW00094789,JFK,NWS first-order,2026-01-25 05:00,2026-01-26 05:00,24:00 local standard time,28.7,262.0,25.0,-4.4,-11.1,,,1,,,1,,,1,2400.0
+2026-01-26,USW00094789,JFK,NWS first-order,2026-01-26 05:00,2026-01-27 05:00,24:00 local standard time,0.0,3.0,203.0,-2.8,-8.3,T,,1,,,1,,,1,2400.0
+2026-01-27,USW00094789,JFK,NWS first-order,2026-01-27 05:00,2026-01-28 05:00,24:00 local standard time,0.0,0.0,203.0,-5.6,-9.4,,,1,,,1,,,1,2400.0
+2026-02-22,USW00094789,JFK,NWS first-order,2026-02-22 05:00,2026-02-23 05:00,24:00 local standard time,15.0,165.0,0.0,4.4,-1.1,,,1,,,1,,,1,2400.0
+2026-02-23,USW00094789,JFK,NWS first-order,2026-02-23 05:00,2026-02-24 05:00,24:00 local standard time,29.2,345.0,381.0,1.7,-1.7,,,1,,,1,,,1,2400.0
+2026-02-24,USW00094789,JFK,NWS first-order,2026-02-24 05:00,2026-02-25 05:00,24:00 local standard time,0.0,0.0,483.0,-0.6,-5.6,,,1,,,1,,,1,2400.0

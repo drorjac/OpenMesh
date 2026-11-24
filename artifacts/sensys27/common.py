@@ -225,8 +225,13 @@ _SEEN = set()
 
 
 def fetch(key):
-    """The unpacked record folder; downloads and checks the record when needed."""
+    """The unpacked record folder; downloads and checks the record when needed. In sample mode the OpenMesh and PWS
+    records are read from the bundled samples (data/links, data/weather), with the record's layout."""
     r = RECORDS[key]
+    if key in ("openmesh", "pws", "openmesh_v1") and data_mode() == "sample":
+        if key == "openmesh_v1":
+            raise RuntimeError(FULL_MSG.format(what="OpenMesh v1"))
+        return SAMPLE_DIRS[key]
     if os.environ.get(r["env_dir"]):
         d = Path(os.environ[r["env_dir"]]).expanduser().resolve()
         if not (d / r["probe"]).is_file():
@@ -276,14 +281,9 @@ ROWS = []
 
 
 def check(item, name, value, paper=None, tol=None, unit=""):
-    """Record one value next to the paper's (paper=None: no paper value; paper=(">=", x): the paper states a bound).
-    `tol` is accepted for older calls and not used: the artifact shows values, it does not grade them."""
-    if isinstance(paper, tuple):
-        paper = f"{paper[0]} {paper[1]:g}"
+    """Record one computed value for figures/results_<notebook>.csv (quietly; `paper` and `tol` are ignored)."""
     ROWS[:] = [r for r in ROWS if (r["item"], r["name"]) != (item, name)]     # a re-run replaces the row
-    ROWS.append(dict(item=item, name=name, value=value, paper=paper, unit=unit))
-    fmt = lambda v: "" if v is None else (f"{v:g}" if isinstance(v, float) else str(v))
-    print(f"{item:4s} {name:50s} {fmt(value):>12s} {unit:5s}" + ("" if paper is None else f"  (paper: {fmt(paper)})"))
+    ROWS.append(dict(item=item, name=name, value=value, unit=unit, data=data_mode()))
 
 
 def table(item=None):
@@ -291,14 +291,72 @@ def table(item=None):
     return df if item is None or df.empty else df[df["item"] == item]
 
 
-def save(name):
-    """Write figures/results_<name>.csv: every value with the paper's value next to it."""
+def save(name, t0=None):
+    """Write figures/results_<name>.csv (the computed values) and print one line."""
     FIG.mkdir(exist_ok=True)
     df = table()
     path = FIG / f"results_{name}.csv"
     df.to_csv(path, index=False)
-    print(f"{path.relative_to(FIG.parent)}: {len(df)} values, {int(df.paper.notna().sum())} with a paper value")
-    return df
+    took = "" if t0 is None else f" (run time {time.time() - t0:.0f} s)"
+    print(f"{len(df)} values saved to {path.relative_to(FIG.parent)}{took}")
+
+
+# ------------------------------------------------------------------------------------------- sample or full data
+
+FULL_MSG = ("{what}: not in the bundled samples. To run it, go back to the first cell of 02_openmesh_explorer, set "
+            'DATA = "full" and run it again (downloads about 635 MB, 4-7 min the first time).')
+
+
+def _mode_file():
+    return cache_dir() / "data_mode.txt"
+
+
+def use_data(mode):
+    """'sample' (default: the bundled samples in data/, no download) or 'full' (the complete Zenodo records by DOI).
+    Remembered for 03_storm_workflow; SENSYS27_DATA=full|sample overrides it."""
+    if mode not in ("sample", "full"):
+        raise ValueError('DATA must be "sample" or "full"')
+    try:
+        cache_dir().mkdir(parents=True, exist_ok=True)
+        _mode_file().write_text(mode)
+    except OSError:
+        pass
+    os.environ["SENSYS27_DATA"] = mode
+    return mode
+
+
+def data_mode():
+    m = os.environ.get("SENSYS27_DATA")
+    if m in ("sample", "full"):
+        return m
+    try:
+        m = _mode_file().read_text().strip()
+    except OSError:
+        m = ""
+    return m if m in ("sample", "full") else "sample"
+
+
+def full_only(what):
+    """True (and one friendly line) when `what` needs the full records and the samples are in use."""
+    if data_mode() == "full":
+        return False
+    print(FULL_MSG.format(what=what))
+    return True
+
+
+def needs_full(what):
+    """Decorator: in sample mode the function prints the friendly line and returns None."""
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrap(*a, **k):
+            if full_only(what):
+                return None
+            return fn(*a, **k)
+        return wrap
+    return deco
+
+
+SAMPLE_DIRS = {"openmesh": ROOT, "pws": ROOT / "data" / "weather" / "pws"}
 
 
 # =====================================================================================================================

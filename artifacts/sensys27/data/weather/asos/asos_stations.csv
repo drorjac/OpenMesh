@@ -1,0 +1,4 @@
+Station ID,Latitude,Longitude,Elevation,Description
+JFK,40.6386,-73.7622,7.0,"John F. Kennedy International Airport (KJFK), NY ASOS"
+LGA,40.7794,-73.8803,9.0,"LaGuardia Airport (KLGA), NY ASOS"
+NYC,40.779,-73.969,27.0,"New York City, Central Park (KNYC), NY ASOS"
