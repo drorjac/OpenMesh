@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from scipy.stats import ks_2samp
 
-from common import FIG, check, fetch
+from common import DATA, FIG, check, fetch
 
 D = None                      # the unpacked COSMOS_Dataset folder, set by setup()
 TZ = "America/New_York"
@@ -130,19 +130,27 @@ def e2_cdf():
     return tab.round(2)
 
 
-def e2_timeseries(om):
+def _to_et(s):
+    """UTC-naive index -> ET-naive index (America/New_York)."""
+    s = s.copy()
+    s.index = pd.DatetimeIndex(s.index).tz_localize("UTC").tz_convert("America/New_York").tz_localize(None)
+    return s
+
+
+def e2_timeseries():
     """Fig 7b (substitute): RSS over the storm with the ASOS precipitation rate and METAR precipitation type.
 
-    `om` is the openmesh module (the OpenMesh record). The paper's snowfall rate comes from NYS Mesonet snow depth (not public);
-    the ASOS rate here is liquid equivalent from heated gauges (NYC, LGA, JFK), so it is a different quantity."""
-    a = _csv("COSMOS_sub6_storm_02-22-2026.csv", index_col="Time (UTC)", parse_dates=True)["RSS (dB)"]
-    t0, t1 = a.index[0].floor("h"), a.index[-1].ceil("h")
-    r = om.asos_rate(t0, t1).resample("30min").mean()
+    The ASOS 1-min precipitation (NYC, LGA, JFK) and the METAR reports of the storm window come from two small extracts of
+    the OpenMesh v2.1.0 record in data/ (no download). The paper's snowfall rate comes from NYS Mesonet snow depth (not
+    public); the ASOS rate here is liquid equivalent from heated gauges, so it is a different quantity."""
     from openmesh import metar_type
-    m = om.metar(t0, t1)
+    a = _csv("COSMOS_sub6_storm_02-22-2026.csv", index_col="Time (UTC)", parse_dates=True)["RSS (dB)"]
+    g = pd.read_csv(DATA / "asos_1min_2026-02-22.csv", index_col="time", parse_dates=True)
+    r = (g * 60.0).mean(axis=1).resample("30min").mean()
+    m = pd.read_csv(DATA / "metar_2026-02-22.csv", parse_dates=["time"])
     m["kind"] = m.present_weather.map(metar_type)
     hourly = m.dropna(subset=["kind"]).groupby(m.time.dt.floor("h")).kind.agg(lambda k: k.value_counts().index[0])
-    et = lambda s: om.to_et(s)
+    et = _to_et
     rss = et(a.resample("10min").median())
     fig, (axp, ax) = plt.subplots(2, 1, figsize=(9, 4.2), sharex=True, gridspec_kw=dict(height_ratios=[1, 2]))
     shade = {"snow": "#d4e8fb", "mixed": "#e2e2e2", "rain": "#eadff3"}
@@ -154,7 +162,7 @@ def e2_timeseries(om):
     axp.set_ylabel("ASOS\nmm/h")
     ax.plot(rss.index, rss.values, color="tab:blue", lw=1)
     for t in STORM:
-        ax.axvline(om.to_et(pd.Series(0, index=[pd.Timestamp(t)])).index[0], color="k", ls="--", lw=1)
+        ax.axvline(_to_et(pd.Series(0, index=[pd.Timestamp(t)])).index[0], color="k", ls="--", lw=1)
     ax.set_ylabel("RSS (dB), 10-min median"); ax.set_xlabel("Time (ET)")
     ax.xaxis.set_major_locator(mdates.HourLocator(byhour=range(0, 24, 6)))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %-d\n%H:%M"))

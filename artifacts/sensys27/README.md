@@ -2,8 +2,9 @@
 
 A working environment for the paper's data: the controlled testbed experiments (Sec. 4) and the NYC Mesh link
 measurements (Sec. 3 and 5). All measurements come from public Zenodo records, downloaded by DOI on the first run
-and checked against a pinned md5. Stored here: the borough outlines of the maps and the paper's storm selection for
-section 2.4c (times only).
+and checked against a pinned md5. Stored here: the borough outlines of the maps, the paper's storm selection for
+section 2.4c (times only), and the ASOS / METAR data of the 22-23 Feb 2026 storm (two small extracts of OpenMesh v2.1.0,
+CC BY 4.0) so that 01 needs no OpenMesh download.
 
 Paper: [doi:10.1145/3862575.3862830](https://doi.org/10.1145/3862575.3862830).
 Badges sought: **Artifacts Available** and **Artifacts Evaluated - Functional**. Where the paper states a number, the
@@ -13,7 +14,7 @@ paper read).
 
 | Record | DOI | File | Size | Used by |
 |---|---|---|---|---|
-| OpenMesh v2.1.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, reader `tools/openmesh_tools` | [10.5281/zenodo.24364841](https://doi.org/10.5281/zenodo.24364841) | `openmesh-2.1.0.zip` | 605 MB | 01, 02, 03 |
+| OpenMesh v2.1.0: NYC Mesh links, ASOS, METAR, GHCN, ten radar days, reader `tools/openmesh_tools` | [10.5281/zenodo.24364841](https://doi.org/10.5281/zenodo.24364841) | `openmesh-2.1.0.zip` | 605 MB | 02, 03 |
 | OpenMesh v1: four links of 2.3a with no 2.1.0 data on those dates | [10.5281/zenodo.15287692](https://doi.org/10.5281/zenodo.15287692) | `OpenMesh.zip` | 14 MB | 02 |
 | OpenMesh PWS: 37 Weather Underground stations, 2023-10 to 2024-07 (CC BY-NC 4.0) | [10.5281/zenodo.17508286](https://doi.org/10.5281/zenodo.17508286) | `PWS_NYC_WU.zip` | 15 MB | 02, 03 |
 | COSMOS testbed links under snowfall and snow accretion | [10.5281/zenodo.24318736](https://doi.org/10.5281/zenodo.24318736) | `COSMOS_Snow_Data.zip` | 28 MB | 01, 03 |
@@ -25,6 +26,9 @@ cd artifacts/sensys27
 pip install -r requirements.txt          # Python 3.11; Linux or macOS 14+ (else use Docker)
 ./run_all.sh                             # the three notebooks, headless; or: jupyter lab
 ```
+
+⚠ First run: 02 downloads 3 Zenodo records (about 635 MB) by DOI, about 4-7 min (longer on a slow connection); later
+runs a few seconds. 01 downloads only COSMOS (28 MB) and runs in about 20 s.
 
 With Docker (the reference environment; give the engine 8 GB of memory):
 
@@ -60,7 +64,7 @@ connection; slow steps print their time. A download that still fails: run again,
 
 ## The notebooks
 
-**`01_experiments`: the testbed experiments (Sec. 4).** E1 snow on a sub-6 GHz radome (Fig 5b); E2 a sub-6 GHz link
+**`01_experiments`: the testbed experiments (Sec. 4), about 20 s, no OpenMesh download.** E1 snow on a sub-6 GHz radome (Fig 5b); E2 a sub-6 GHz link
 through a snowstorm (Fig 7; the ASOS rate and METAR type replace the paper's NYS Mesonet rate); E3 28 GHz behind snow
 and water (Fig 8); E4 60 GHz snow accretion (Fig 9b).
 
@@ -98,7 +102,7 @@ scatter plots of Fig 13.
 
 ```
 README.md  Dockerfile  run_all.sh  requirements.txt
-01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus ASOS / METAR from OpenMesh
+01_experiments.ipynb         Sec 4 (E1-E4): COSMOS record, plus the ASOS / METAR extracts in data/
 02_openmesh_explorer.ipynb   the workspace (1.1-1.7), then Sec 3 and 5 with the paper's links (2.1-2.5)
 03_storm_workflow.ipynb      storms, METAR labels, the chain, sensors, rain maps, snow
 common.py                    download by DOI (md5, resume, progress), results table, step timers; the chain of 02 / 03:
@@ -107,7 +111,8 @@ experiments.py               E1-E4 (01)
 openmesh.py                  the record's reader; maps, events, one storm, gauge failure, rain maps; the paper's
                              analyses (2.1-2.5)
 data/                        nyc_boroughs.geojson (borough outlines, NYC Open Data); storm_parts.csv (the paper's storm
-                             parts of 2.4c: times only)
+                             parts of 2.4c: times only); asos_1min_2026-02-22.csv, metar_2026-02-22.csv (extracts of
+                             OpenMesh v2.1.0, DOI 10.5281/zenodo.24364841, CC BY 4.0: the storm of E2)
 figures/, cache/             created by the run (outputs; downloaded records)
 ```
 
