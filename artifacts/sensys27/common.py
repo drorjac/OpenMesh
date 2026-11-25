@@ -350,9 +350,8 @@ def full_only(what):
     """True (and one friendly line) when `what` needs the full records and the samples are in use."""
     if data_mode() == "full":
         return False
-    if what not in _SAID:                           # once per section
-        print(FULL_MSG.format(what=what))
-        _SAID.add(what)
+    print(FULL_MSG.format(what=what) if what not in _SAID else 'needs DATA = "full" (section 0 of 02)')
+    _SAID.add(what)
     return True
 
 

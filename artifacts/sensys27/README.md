@@ -1,8 +1,8 @@
 # Artifact: Opportunistic Urban Snowfall Sensing from Wireless Mesh Network Measurements (SenSys '27)
 
 A working environment for the paper's data: the controlled testbed experiments (Sec. 4) and the NYC Mesh link
-measurements (Sec. 3 and 5). By default it runs on **bundled samples** (`data/`, 22 MB, no download): every link's
-metadata, and the links, ASOS, METAR, GHCN, PWS and one radar day of four snowstorms, cut from the public records by
+measurements (Sec. 3 and 5). By default it runs on **bundled samples** (`data/`, 25 MB, no download): every link's
+metadata, and the links, ASOS, METAR, GHCN, PWS and two radar days of five storms, cut from the public records by
 `make_samples.py` (`data/README.md`). **Full data** (`DATA = "full"` in the first cell of 02, or `SENSYS27_DATA=full`):
 the complete Zenodo records, downloaded by DOI and checked against a pinned md5.
 
@@ -27,7 +27,7 @@ pip install -r requirements.txt          # Python 3.11; Linux or macOS 14+ (else
 ./run_all.sh                             # the three notebooks, headless; or: jupyter lab
 ```
 
-Default: the samples, no download, all three notebooks in a few minutes. Full data: `SENSYS27_DATA=full ./run_all.sh`
+Default: the samples, no download, all three notebooks in 1-2 min. Full data: `SENSYS27_DATA=full ./run_all.sh`
 (or `DATA = "full"` in section 0 of 02). ⚠ It downloads about 635 MB by DOI, 4-7 min the first time (longer on a slow
 connection); the full run takes 15-20 min.
 
@@ -53,8 +53,8 @@ connection; slow steps print their time. A download that still fails: run again,
 
 | | |
 |---|---|
-| Time | Docker: build about 3 min; samples a few minutes. Full data: first run 15-20 min (4-7 min of it the download; up to 30 min on slower machines), later runs about 10 min. Each notebook section header gives its time |
-| Disk | samples 22 MB (bundled); full data 620 MB of zips plus 950 MB unpacked; outputs about 10 MB |
+| Time | Docker: build about 3 min; samples 1-2 min. Full data: first run 15-20 min (4-7 min of it the download; up to 30 min on slower machines), later runs about 10 min. Each notebook section header gives its time |
+| Disk | samples 25 MB (bundled); full data 620 MB of zips plus 950 MB unpacked; outputs about 10 MB |
 | Memory | about 5 GB at the peak; Docker engine 8 GB (Docker Desktop: Settings > Resources; Colima: `colima start --memory 8`) |
 | Network | none for the samples; the full data only for the downloads; optional, not installed: `folium` (interactive map), `contextily` (street tiles) |
 
@@ -72,20 +72,19 @@ and water (Fig 8); E4 60 GHz snow accretion (Fig 9b).
 
 **`02_openmesh_explorer`: the NYC Mesh data (Sec. 3 and 5).** Section 0 chooses the data (sample or full).
 
-| Part 1, the workspace (samples) | Full-data analyses: the paper's links and events |
+| Part 1, the workspace (samples) | Part 2, full-data analyses: the paper's links and events |
 |---|---|
-| 1.0 one link: map and levels; 1.1 choose links in code (band, frequency, area, length, coverage, path, sublink) | 2.1 the dataset (Table 2) |
-| 1.2 the network: all vs. a highlighted band, gauges, PWS (Fig 3) | 2.2 a snowstorm across links (Fig 10e) |
-| 1.3 path density, and the area | 2.3a dry vs. wet snow, four bands (Fig 11) |
-| 1.4 three winters, every event from METAR; when the gauges fail (25 Jan 2026) | 2.3b one path, 5.6 vs. 66 GHz (Fig 12) |
-| 1.5 one storm on the chosen links | 2.4a-d antenna effects and recovery (Figs 14, 15) |
-| 1.6 sampling; 1.7 a first rain estimate | outages |
+| 1.0 one link: map and levels | 2.1 three winters, the sampling |
+| 1.1 the dataset (Table 2) | 2.2 a snowstorm across links (Fig 10e) |
+| 1.2 choose links in code (band, frequency, area, length, coverage, path, sublink) | 2.3a dry vs. wet snow, four bands (Fig 11) |
+| 1.3 the network, gauges, PWS (Fig 3); 1.4 an area | 2.3b one path, 5.6 vs. 66 GHz (Fig 12) |
+| 1.5 events; when the gauges fail (Jan 2026) | 2.4a-c antenna effects, path length (Figs 14, 15) |
+| 1.6 one storm on the chosen links; 1.7 a first rain estimate | 2.5 outages |
 
-**`03_storm_workflow`: from a storm to rain maps, and snow.** 1 pick storms; 2 labels from METAR (wet / dry snow by the
-wet-bulb, intervals, three winters in the paper's operational classes); 3 link checks; 4 the storm; 5 the chain with its
-equations (wet / dry, baselines, wet-antenna models, k-R); 6 sensors side by side; 7 PWS checks; 8 rain against radar,
-gauges and PWS; 9 rain maps of links, PWS and radar on one scale; 10 snow: a one-link detector (rolling std or
-attenuation over a tuned threshold sees wet snow, rarely dry snow) and what stays on the antenna over nine events.
+**`03_storm_workflow`: one snowstorm from start to end** (13 Feb 2024, wet snow). 1 pick; 2 labels from METAR (wet / dry
+snow by the wet-bulb); 3 link checks; 4 the network; 5 the chain with its equations (wet / dry, baselines, wet antenna, k-R);
+6 sensors side by side, and why the rain law fails in wet snow; 7 PWS checks; 8 rain maps of links, PWS and radar on one
+scale (the rain of 23 Mar 2024); 9 a one-link snow detector.
 
 ## What differs from the paper
 
@@ -99,13 +98,6 @@ attenuation over a tuned threshold sees wet snow, rarely dry snow) and what stay
 Not included: NYS Mesonet data and camera images (Figs 10a-d, licensed; [nysmesonet.org](https://www.nysmesonet.org)),
 Weather Underground data after 2024-07 (own API key needed), the classifier of Sec. 6 (Fig 16, Tables 3-4) and the
 scatter plots of Fig 13.
-
-## Checks before submission
-
-- Full data, clean Docker run (no cache, empty data volume, Colima with 8 GB on an ARM laptop): build about 3 min, run 14
-  min (the download included), exit 0, no error cells, nothing on stderr.
-- Samples, with an empty cache and no network: all three notebooks run with no error and no download.
-- An anonymity check over every file of the zip (text and images) before packing.
 
 ## Layout
 

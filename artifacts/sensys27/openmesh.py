@@ -173,14 +173,16 @@ def dataset_numbers():
     for b in BAND_LABELS:
         check("A1", f"sublinks {b}", int(counts.get(b, 0)), PAPER[b], 0)
     t = om.open_links().time.values
-    check("A1", "first month", str(pd.Timestamp(t[0]).to_period("M")), PAPER["first month"])
-    check("A1", "last month", str(pd.Timestamp(t[-1]).to_period("M")), PAPER["last month"])
+    if C.data_mode() == "full":
+        check("A1", "first month", str(pd.Timestamp(t[0]).to_period("M")))
+        check("A1", "last month", str(pd.Timestamp(t[-1]).to_period("M")))
     tab = (m.groupby("band", observed=False)
              .agg(sublinks=("sublink_id", "size"), paths=("cml_id", "nunique"),
                   f_min_ghz=("frequency", lambda f: f.min() / 1e3), f_max_ghz=("frequency", lambda f: f.max() / 1e3),
                   median_length_m=("length", "median")))
     dual = m.groupby("cml_id").frequency.apply(lambda f: f.round(-3).nunique() > 1).sum()
-    print(f"\ntime axis {pd.Timestamp(t[0])} to {pd.Timestamp(t[-1])} UTC; {dual} dual-frequency paths.")
+    if C.data_mode() == "full":
+        print(f"\ntime axis {pd.Timestamp(t[0])} to {pd.Timestamp(t[-1])} UTC; {dual} dual-frequency paths.")
     return tab.round(2)
 
 
@@ -1988,6 +1990,10 @@ def show_link(link, start, end, sublinks=None, name="explorer_link"):
         q = m.loc[k] if k in m.index else None
         lab = k if q is None else f"{q.sublink_id}: {q.freq_ghz:.2f} GHz ({C.LABEL[q.band]})"
         a1.plot(lv.index, lv[k], lw=0.9, label=lab)
+    _, city = C.label_grid(C.metar_reports(pd.Timestamp(start), pd.Timestamp(end)))
+    for k in [k for k in LCOL if k not in ("dry", "unknown") and (city == k).any()]:
+        a1.fill_between(city.index, 0, 1, where=(city == k).values, step="post", transform=a1.get_xaxis_transform(),
+                        color=LCOL[k], alpha=0.25, lw=0, label=f"METAR {k}")
     a1.set_ylabel("level (dBm)"); a1.grid(alpha=.4); a1.legend(fontsize=8, loc="lower left")
     a1.set_title(f"cml {link}, {start} to {end} UTC", loc="left", fontsize=10)
     fig.tight_layout()
@@ -2200,3 +2206,366 @@ for _name, _label in {
         "density": "path density", "zoom_map": "drawing the zoom map", "interactive_map": "building the interactive map",
         "sensor_maps": "drawing the sensor maps"}.items():
     globals()[_name] = _timed(_label)(globals()[_name])
+
+
+# =====================================================================================================================
+# The storm workflow (03): one storm from start to end. Each method draws one step and returns its table (if any).
+# =====================================================================================================================
+
+LCOL = {"dry": "#ffffff", "unknown": "#dddddd", "drizzle": "#a6cee3", "rain": "#2E6FB0", "freezing": "#e31a1c",
+        "ice pellets": "#ff7f00", "mixed": "#8e44ad", "wet snow": "#17becf", "dry snow": "#7f8c8d"}
+V_BANDS = ("V-low", "V-high")
+
+
+def _fig(name):
+    FIG.mkdir(exist_ok=True)
+    plt.savefig(FIG / f"{name}.png", dpi=150, bbox_inches="tight")
+
+
+class Storm:
+    """One storm: Storm(when, kind) picks it from the event list (METAR classes), keeps the window and walks it
+    through the chain. Every method is one step of 03."""
+
+    def __init__(self, when="2024-02-13", kind="wet snow", before="12h", after="12h"):
+        self.E = pick(events(kind=kind), when=when)
+        self.a, self.b = self.E.start - pd.Timedelta(before), self.E.end + pd.Timedelta(after)
+        self.st = om.io.asos_stations()
+        self.pws = C.pws_record()
+        self.pts = C.pws_points(self.pws)
+        print(f"{self.E.kind}, {self.E.start:%d %b %Y %H:%M} to {self.E.end:%H:%M} UTC, gauges {self.E.gauge_mm:.1f} mm "
+              f"(liquid), mean wet-bulb {self.E.Twb_mean:.1f} °C; radar: {self.E.radar_day or 'no'}")
+
+    # ---- 2. labels from METAR
+    def labels(self):
+        rep = C.metar_reports(self.a, self.b)
+        per, city = C.label_grid(rep)
+        fig, axes = plt.subplots(3, 1, figsize=(13, 6), sharex=True, gridspec_kw=dict(height_ratios=[1.3, 1.2, 1]))
+        rows = list(per.columns) + ["city"]
+        for i, s in enumerate(rows):
+            lab = city if s == "city" else per[s]
+            for k, c in LCOL.items():
+                axes[0].fill_between(lab.index, i, i + 0.8, where=(lab == k).values, step="post", color=c, lw=0)
+        axes[0].set_yticks(np.arange(len(rows)) + 0.4, rows); axes[0].set_ylim(0, len(rows))
+        present = [k for k in LCOL if k != "dry" and (city == k).any() or any((per[s] == k).any() for s in per)]
+        axes[0].legend(handles=[plt.Rectangle((0, 0), 1, 1, fc=LCOL[k], ec="0.6") for k in present], labels=present,
+                       ncol=len(present), fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.0))
+        for s, r in rep.groupby("station"):
+            axes[1].plot(r.time, r.T_wb, ".-", ms=3, lw=0.8, label=s)
+        axes[1].axhline(C.TWB_DRY, color="k", ls="--", lw=0.8)
+        axes[1].set_ylabel("wet-bulb (°C)"); axes[1].legend(fontsize=8, ncol=3)
+        g = C.asos_rate(self.a, self.b, ids=C.METAR_STATIONS, freq="10min")
+        axes[2].fill_between(g.index, g.median(axis=1), step="pre", color="k", alpha=0.5)
+        axes[2].set_ylabel("gauges\n(mm/h, liquid)"); axes[2].set_xlim(self.a, self.b)
+        fig.suptitle("METAR labels per station and for the city (dashed: the wet / dry snow split)", x=0.01, ha="left")
+        fig.tight_layout(); _fig("storm_labels"); plt.show()
+        self.city = city
+        return C.label_intervals(city, min_minutes=20)
+
+    def _select(self):
+        self.paths = C.select(C.Selection(period=(self.a, self.b), min_coverage=0.5))
+        self.lv = C.levels(self.paths, self.a, self.b)
+        chk = C.window_checks(self.lv, C.wet_gauges(self.lv.index, self.a, self.b))
+        self.kept = self.paths.loc[chk.index[chk.kept]]
+        self.vk = [k for k in self.kept.index if self.kept.band[k] in V_BANDS]
+        return chk
+
+    # ---- 3. link checks
+    def checks(self):
+        chk = self._select()
+        fig, ax = plt.subplots(figsize=(7, 6.5))
+        boroughs(ax)
+        draw_paths(ax, self.paths.loc[chk.index[~chk.kept]], gray=True, lw=0.8)
+        draw_paths(ax, self.kept, lw=1.2, zorder=3)
+        ax.set(xlim=(-74.05, -73.85), ylim=(40.62, 40.83), aspect=ASP, xticks=[], yticks=[])
+        ax.set_title(f"Link checks: kept {len(self.kept)} (colour), left out {int((~chk.kept).sum())} (gray)", loc="left",
+                     fontsize=10)
+        _fig("storm_checks"); plt.show()
+        rules = ["low coverage", "noisy when dry", "stuck value", "level step"]
+        return chk.join(self.paths.band).groupby("band")[["kept", *rules]].sum()
+
+    # ---- 4. the storm across the network
+    def network(self):
+        lv10 = self.lv[self.kept.index].resample("10min").mean()
+        A = C.baseline_rolling(lv10) - lv10
+        g = C.asos_rate(self.a, self.b, freq="10min")
+        fig, axes = plt.subplots(3, 1, figsize=(13, 8), sharex=True, gridspec_kw=dict(height_ratios=[1, 1.3, 2]))
+        axes[0].fill_between(g.index, g.median(axis=1), step="pre", color="#2E6FB0", alpha=0.6)
+        axes[0].set_ylabel("gauges\n(mm/h)")
+        for b in C.BANDS:
+            ids = [k for k in self.kept.index if self.kept.band[k] == b]
+            if ids:
+                axes[1].plot(A.index, A[ids].median(axis=1), color=C.COLOR[b], label=f"{C.LABEL[b]} ({len(ids)})")
+        axes[1].set_ylabel("median\nattenuation (dB)"); axes[1].legend(fontsize=8)
+        order = self.kept.loc[self.vk].length_km.sort_values().index
+        im = axes[2].pcolormesh(A.index, np.arange(len(order)), A[order].T.values, cmap="magma_r", vmin=0, vmax=15,
+                                shading="auto")
+        fig.colorbar(im, ax=axes[2], label="attenuation (dB)", pad=0.01)
+        axes[2].set_ylabel("V-band paths\n(short at the bottom)")
+        fig.suptitle("The storm across the network: gauges, median attenuation per band, every V-band path", x=0.01,
+                     ha="left")
+        fig.tight_layout(); _fig("storm_network"); plt.show()
+
+    # ---- 5. the chain on one path
+    def path(self, link=None):
+        """One V-band path (default: mid-length): its level and four wet / dry flags; scores against METAR."""
+        self.link = link or self.kept.loc[self.vk].sort_values("length_km").index[len(self.vk) // 2]
+        r = self.kept.loc[self.link]
+        x = self.lv[self.link]
+        flags = {"gauges (ASOS)": C.wet_gauges(x.index, self.a, self.b), "METAR": C.wet_metar(x.index),
+                 "rolling std > 0.8 dB": C.wet_rolling_std(x)}
+        fig, (ax, ax2) = plt.subplots(2, 1, figsize=(13, 4.5), sharex=True, gridspec_kw=dict(height_ratios=[2, 1]))
+        ax.plot(x.index, x, color="k", lw=0.6); ax.set_ylabel("level (dBm)")
+        for i, (k, f) in enumerate(flags.items()):
+            ax2.fill_between(f.index, i, i + 0.8, where=f.values.astype(bool), step="mid",
+                             color=["#2E6FB0", "#7b3fa0", "#C0392B"][i], lw=0)
+        ax2.set_yticks(np.arange(3) + 0.4, list(flags)); ax2.set_ylim(0, 3)
+        ax.set_title(f"Wet / dry on path {r.cml_id}: {r.freq_ghz:.2f} GHz, {r.length_km:.2f} km", loc="left", fontsize=10)
+        _fig("storm_wet_dry"); plt.show()
+        ref = flags["METAR"]
+        return pd.DataFrame({k: C.scores(f, ref) for k, f in flags.items() if k != "METAR"}).T.round(2)
+
+    def baselines(self):
+        x = self.lv[self.link]
+        runs = {b: C.run(self.kept.loc[[self.link]], self.a, self.b, baseline=b) for b in ["rolling", "dry_median", "constant"]}
+        fig, axes = plt.subplots(2, 1, figsize=(13, 5.5), sharex=True)
+        axes[0].plot(x.index, x, color="k", lw=0.4, alpha=0.6, label="level")
+        for (k, r), c in zip(runs.items(), ["#e67e22", "#C0392B", "#2E6FB0"]):
+            axes[0].plot(r.baseline.index, r.baseline[self.link], color=c, lw=1.6, label=f"baseline: {k}")
+            axes[1].plot(r.A.index, r.A[self.link].rolling("10min").mean(), color=c, lw=0.9, label=k)
+        axes[0].set_ylabel("dBm"); axes[0].legend(fontsize=8, ncol=2); axes[1].set_ylabel("A (dB)")
+        axes[0].set_title("Baseline and attenuation A = B - P", loc="left", fontsize=10)
+        fig.tight_layout(); _fig("storm_baselines"); plt.show()
+
+    def wet_antenna(self):
+        models = [None, "leijnse", "pastorek", "schleiss"]
+        self.mres = {m: C.run(self.kept.loc[self.vk], self.a, self.b, waa_model=m) for m in models}
+        a0 = self.mres[None].A[self.link]
+        fig, ax = plt.subplots(figsize=(13, 3.6))
+        ax.plot(a0.index, a0.rolling("10min").mean(), color="k", lw=1, label="A observed")
+        for m, c in zip(models[1:], ["#e08a00", "#7b3fa0", "#1e8449"]):
+            ax.plot(a0.index, self.mres[m].waa[self.link].rolling("10min").mean(), color=c, lw=1.2, label=f"A_wa, {m}")
+        ax.set_xlim(self.E.start, self.E.end); ax.set_ylabel("dB"); ax.legend(fontsize=8)
+        ax.set_title("Wet-antenna attenuation A_wa by three models (pycomlink)", loc="left", fontsize=10)
+        _fig("storm_wet_antenna"); plt.show()
+        t = {m or "no correction": self.mres[m].totals(self.E.start, self.E.end).median() for m in models}
+        return pd.Series(t, name="median V-band storm total (mm)").round(1).to_frame()
+
+    # ---- 6. sensors side by side
+    def sensors(self):
+        """The link's rain next to the radar along its path, the nearest gauge and the nearest PWS (15-min means)."""
+        r = self.kept.loc[self.link]
+        self.rd = C.radar_day(*self.E.radar_day.split())
+        gid, gkm = C.nearest(self.st, r.lat, r.lon)
+        n = self.pws.rainfall.sel(time=slice(self.E.start, self.E.end)).notnull().sum("time").to_series()
+        pid, pkm = C.nearest(self.pts.loc[n.index[n > 0.8 * n.max()]], r.lat, r.lon)      # a station with data in the storm
+        al = C.align({"link (Leijnse)": self.mres["leijnse"].R[self.link], "radar along the path": C.radar_on_path(self.rd, r),
+                      f"ASOS {gid} ({gkm:.1f} km)": C.asos_rate(self.a, self.b, ids=[gid], freq="1min").iloc[:, 0],
+                      f"PWS ({pkm:.1f} km)": self.pws.rainfall.sel(id=pid).to_series() * 12}, "15min")
+        al = al.loc[self.E.start - pd.Timedelta("2h"):self.E.end + pd.Timedelta("2h")]
+        fig, ax = plt.subplots(figsize=(13, 3.8))
+        for (k, s), c in zip(al.items(), [C.COLOR["V-high"], "k", "#7f8c8d", "#6A3D9A"]):
+            ax.step(s.index, s, where="pre", color=c, lw=1.6 if k.startswith("link") else 1, label=k)
+        ax.set_ylabel("mm/h (liquid), 15-min mean"); ax.legend(fontsize=8)
+        ax.set_title(f"Path {r.cml_id} against the radar, a gauge and a PWS, on one time grid", loc="left", fontsize=10)
+        _fig("storm_sensors"); plt.show()
+        return al.corr().round(2)
+
+    def _pws_good(self):
+        q = C.pws_qc(self.pws.sel(time=slice(self.a, self.b)))
+        n = q.rainfall.notnull().sum("time")
+        bad = ((q.fz_flag == 1) | (q.hi_flag == 1) | (q.so_flag == 1)).sum("time") / n * 100
+        self.good = bad.to_series().index[bad.to_series().fillna(100) <= 5]
+        return bad
+
+    def pws_checks(self):
+        bad = self._pws_good()
+        fig, ax = plt.subplots(figsize=(7, 6))
+        boroughs(ax)
+        sc = ax.scatter(self.pts.lon, self.pts.lat, c=bad.to_series().reindex(self.pts.index), cmap="RdYlGn_r", vmin=0,
+                        vmax=30, s=70, edgecolor="k", zorder=5)
+        ax.set(xlim=(-74.12, -73.75), ylim=(40.57, 40.90), aspect=ASP, xticks=[], yticks=[])
+        fig.colorbar(sc, ax=ax, label="steps flagged (%)", shrink=0.8)
+        ax.set_title(f"PWS checks (pypwsqc FZ, HI, SO): kept {len(self.good)} of {len(self.pts)}", loc="left", fontsize=10)
+        _fig("storm_pws"); plt.show()
+
+    # ---- 7. rain maps
+    def maps(self, box=(40.635, 40.735, -74.03, -73.895), n_hours=6, ratio=None):
+        """Hourly rain from the V-band links in the box, the checked PWS and the radar, on one colour scale; and the
+        area mean of each over the storm. ratio: keep the links whose storm total is within these factors of the radar
+        along the path, e.g. (0.6, 1.6): for display only, the agreement is then by choice. None keeps all."""
+        if not hasattr(self, "kept"):
+            self._select()
+        if not hasattr(self, "mres"):
+            self.mres = {"leijnse": C.run(self.kept.loc[self.vk], self.a, self.b, waa_model="leijnse")}
+        if not hasattr(self, "good"):
+            self._pws_good()
+        self.rd = C.radar_day(*self.E.radar_day.split())
+        k = self.kept.loc[self.vk]
+        inbox = k[k.lat.between(box[0], box[1]) & k.lon.between(box[2], box[3]) & (k.length_km >= 0.8)]
+        n_all, how = len(inbox), ""
+        if ratio is not None:
+            rad = pd.Series({i: float(C.radar_on_path(self.rd, inbox.loc[i], "rainfall_amount_1h")
+                                      .loc[self.E.start:self.E.end].sum()) for i in inbox.index})
+            q = self.mres["leijnse"].totals(self.E.start, self.E.end)[inbox.index] / rad
+            inbox = inbox.loc[q.index[q.between(*ratio)]]
+            how = f" (links: {len(inbox)} of {n_all}, picked by agreement with the radar)"
+        if inbox.empty:
+            print("no V-band link in the box to map")
+            return None
+        r1 = self.rd.rainfall_amount_1h.rename({"time_1h": "time"})
+        rz = r1.sel(lat=slice(box[0], box[1]), lon=slice(box[2], box[3]))
+        if rz.sizes["lat"] == 0:
+            rz = r1.sel(lat=slice(box[1], box[0]), lon=slice(box[2], box[3]))
+        link_h = self.mres["leijnse"].R[inbox.index].resample("1h", label="right", closed="right").mean()
+        good = self.pts.loc[[i for i in self.good if i in self.pts.index]]
+        near = good[good.lat.between(box[0] - 0.03, box[1] + 0.03) & good.lon.between(box[2] - 0.04, box[3] + 0.04)]
+        pws_h = self.pws.rainfall.sel(id=list(near.index)).to_pandas().T.resample("1h", label="right", closed="right").sum(min_count=6)
+        glat, glon = rz.lat.values, rz.lon.values
+
+        def f_links(h):
+            pp = C.path_points(inbox, link_h.loc[h])
+            return C.idw_map(pp.lat, pp.lon, pp.value, glat, glon, max_km=2.5)
+
+        def f_pws(h):
+            return C.idw_map(near.lat, near.lon, pws_h.loc[h, near.index].values, glat, glon, max_km=6)
+
+        top = rz.mean(["lat", "lon"]).to_series().loc[self.E.start:self.E.end].nlargest(n_hours).index.sort_values()
+        sensor_maps(top, box, {f"links ({len(inbox)})": f_links, f"PWS ({len(near)})": f_pws, "radar": lambda h: rz.sel(time=h)},
+                    links=inbox, points={f"PWS ({len(near)})": near}, radar_full=lambda h: r1.sel(time=h),
+                    title=f"{self.E.kind}, {self.E.start:%d %b %Y}: links, PWS and radar, the {n_hours} wettest hours{how}",
+                    name="storm_maps"); plt.show()
+        hrs = pd.date_range(self.E.start.ceil("1h"), self.E.end.ceil("1h"), freq="1h")
+        area = pd.DataFrame({"links": [float(np.nanmean(f_links(h))) if h in link_h.index else np.nan for h in hrs],
+                             "PWS": [float(np.nanmean(f_pws(h))) if h in pws_h.index else np.nan for h in hrs],
+                             "radar": [float(rz.sel(time=h).mean()) if h in rz.time.values else np.nan for h in hrs]},
+                            index=hrs)
+        fig, ax = plt.subplots(figsize=(13, 3.4))
+        for kk, col in {"links": C.COLOR["V-high"], "PWS": "#6A3D9A", "radar": "k"}.items():
+            ax.step(area.index, area[kk], where="pre", color=col, lw=2, label=f"{kk}: {area[kk].sum():.0f} mm")
+        ax.set_ylabel("area mean (mm/h)"); ax.legend(fontsize=9)
+        ax.set_title("The same area, hour by hour (legend: storm total)", loc="left", fontsize=10)
+        _fig("storm_area"); plt.show()
+
+
+# ---- 8. snow: a detector from one link
+
+def snow_detector(link=("19", "sublink_1"), wet="2024-02-13", dry="2024-01-16", thresholds=np.round(np.arange(0.3, 2.01, 0.05), 2)):
+    """Rolling std (60 min) of one link's level against a threshold, in a wet-snow and a dry-snow storm: the share of
+    each METAR class's 10-min steps flagged over a range of thresholds, the tuned one (at most 2 % of dry steps
+    flagged) and the two storms with it."""
+    m = C.sublinks()
+    key = m.index[(m.cml_id == link[0]) & (m.sublink_id == link[1])][0]
+    r = m.loc[key]
+    storms = {"wet snow": pick(events(kind="wet snow"), when=wet), "dry snow": pick(events(kind="dry snow"), when=dry)}
+    sd, lab = {}, {}
+    for k, e in storms.items():
+        a, b = e.start - pd.Timedelta("12h"), e.end + pd.Timedelta("12h")
+        x = C.levels(m.loc[[key]], a, b)[key]
+        sd[k] = C.rolling_std(x).resample("10min").max()
+        _, city = C.label_grid(C.metar_reports(a, b))
+        lab[k] = C.operational(city).reindex(sd[k].index)
+    s_all, l_all = pd.concat(sd.values()), pd.concat(lab.values())
+    share = pd.DataFrame({c: [(s_all[l_all.eq(c)] > t).mean() for t in thresholds] for c in ("wet snow", "dry snow", "dry")},
+                         index=thresholds)
+    th = float(share.index[share["dry"] <= 0.02].min())
+    fig, axes = plt.subplots(1, 3, figsize=(17, 4), gridspec_kw=dict(width_ratios=[1, 1.3, 1.3]))
+    for c, col in (("wet snow", LCOL["wet snow"]), ("dry snow", LCOL["dry snow"])):
+        axes[0].plot(share.index, share[c], color=col, lw=2.4, label=c)
+    axes[0].plot(share.index, share["dry"], color="k", ls="--", lw=1.3, label="dry weather (false alarms)")
+    axes[0].axvline(th, color="#2ca02c", lw=1.2, label=f"tuned: {th:.2f} dB")
+    axes[0].set(xlabel="threshold on the rolling std (dB)", ylabel="share of 10-min steps flagged", ylim=(0, 1))
+    axes[0].legend(fontsize=8); axes[0].set_title("Tuning the threshold", loc="left", fontsize=10)
+    for ax, (k, e) in zip(axes[1:], storms.items()):
+        s = sd[k]
+        ax.plot(s.index, s, color="#C0392B", lw=0.9)
+        ax.axhline(th, color="#C0392B", ls="--", lw=1)
+        parts = []
+        for c in ("rain", "mixed", "wet snow", "dry snow"):
+            m_ = lab[k].eq(c)
+            if m_.any():
+                ax.fill_between(s.index, 0, 1, where=m_.values, step="post", transform=ax.get_xaxis_transform(),
+                                color=LCOL[c], alpha=0.25, lw=0, label=c)
+                parts.append(f"{c} {float((s[m_] > th).mean()):.0%}")
+        ax.set(ylim=(0, max(2.5, float(s.quantile(0.99)) * 1.1)), ylabel="rolling std (dB)")
+        ax.tick_params(axis="x", labelrotation=25, labelsize=8); ax.legend(fontsize=8, loc="upper left")
+        ax.set_title(f"{e.start:%d %b %Y}, steps flagged: " + ", ".join(parts), loc="left", fontsize=10)
+    fig.suptitle(f"A snow detector from one link: path {r.cml_id} {r.sublink_id} ({r.freq_ghz:.2f} GHz, {r.length_km:.2f} km); "
+                 "shaded: METAR class", x=0.01, ha="left", fontsize=11)
+    fig.tight_layout(); _fig("storm_snow_detector"); plt.show()
+    return share.loc[[th]].rename(index=lambda t: f"tuned {t:.2f} dB").round(2)
+
+
+# ---- 02, full data: the paper's links per section, and "your choice"
+
+def paper_links(section):
+    """Table and map of the links of one section (2.2, 2.3a, 2.3b, 2.4a, 2.4b)."""
+    utc = lambda w: (et_to_utc(w[0]), et_to_utc(w[1]))
+    if section == "2.2":
+        t, title = link_table(STORM_LINKS, *utc(STORM_WIN)), "Snowstorm, 22-24 Feb 2026"
+    elif section == "2.3a":
+        t = pd.concat([link_table(list(E["links"].values()), *utc(E["win"])).assign(event=k)
+                       for k, E in MULTIBAND_EVENTS.items()])
+        title = "Four bands, Jan and Feb 2024"
+    elif section == "2.3b":
+        t = link_table([("record", "173", "sublink_2", "5.56 GHz"), ("record", "173", "sublink_3", "65.88 GHz")])
+        title = "The dual-band path, cml 173"
+    elif section == "2.4a":
+        t, title = link_table(COLD_SNOW_LINKS, *utc(COLD_SNOW_WIN)), "Cold snow, 25-26 Jan 2026"
+    elif section == "2.4b":
+        keys, meta = post_event_study()[3], kv_levels()[1]
+        t = link_table([("record", *k.split("/"), meta.loc[k, "band"]) for k in keys])
+        title = f"Post-event share: {len(t)} K / V sublinks"
+        draw_link_table(t.assign(label=""), title)
+        return t.band.value_counts().rename("sublinks").to_frame()
+    else:
+        raise ValueError("section: 2.2, 2.3a, 2.3b, 2.4a or 2.4b")
+    draw_link_table(t, title)
+    return t.drop(columns=[c for c in t if c.startswith("site_")])
+
+
+def longest_links(win, bands=("V-high",), n=2, area="NYC"):
+    """The n longest paths per band with at least 80 % data in win (ET)."""
+    q = C.select(C.Selection(bands=bands, area=area, period=(et_to_utc(win[0]), et_to_utc(win[1])), min_coverage=0.8))
+    return q.sort_values("length_km", ascending=False).groupby("band").head(n)
+
+
+def my_snowstorm(n=6):
+    """2.2 with the n longest upper V-band paths in Brooklyn."""
+    return snowstorm_links(links_from_table(longest_links(STORM_WIN, n=n, area="Brooklyn")), marks={},
+                           name="snowstorm_vband_links_choice")
+
+
+def my_multiband(win=("2025-12-13 18:00", "2025-12-15 06:00"), title="near-0 °C snow, 13-15 Dec 2025", n=2):
+    """2.3a for another event (win in ET), with the n longest paths per band."""
+    links = {}
+    for b, q in longest_links(win, ("V-high", "V-low", "K", "sub6"), n).groupby("band"):
+        for i, r in enumerate(q.itertuples()):
+            links[(b, 1 - i)] = ("v2", str(r.cml_id), r.sublink_id, f"{r.freq_ghz:.1f} GHz, {r.length_km:.1f} km")
+    return dry_vs_wet_snow(events={"dec25": dict(title=title, win=win, links=links)}, name="dry_vs_wet_snow_choice")
+
+
+def my_cold_snow(after="2025-12-01"):
+    """2.4a for the next cold snow after a date, with the five paths that fade the most."""
+    ev = paper_events()
+    e = ev[(ev.kind == "cold snow") & (ev.start >= after)].iloc[0]
+    s0, s1 = to_et(pd.Series(0, index=[e.start, e.end])).index
+    return cold_snow_recovery(pick="deepest", win=(s0 - pd.Timedelta("24h"), s1 + pd.Timedelta("30h")), snow=(s0, s1),
+                              name="cold_snow_slow_recovery_choice_next")
+
+
+def my_post_event(link=("112", "sublink_3", "68.04 GHz, 1.96 km"), band_="V-high"):
+    """2.4b with another link in (b) and one band in (c)."""
+    meta = kv_levels()[1]
+    return post_event(link=link, keys=[k for k in post_event_study()[3] if meta.loc[k, "band"] == band_],
+                      name="post_event_snow_vs_rain_choice_vhigh")
+
+
+def my_path_length():
+    """2.4c on storm parts built from the public METAR labels only."""
+    parts, steps = storm_parts(source="metar")
+    return path_length(parts=parts, steps=steps, name="attenuation_vs_path_length_choice_metar")
+
+
+def dual_band_gallery(n_rain=4, n_snow=4):
+    """2.3b: the strongest events both radios of cml 173 saw."""
+    two_frequencies_gallery(two_frequencies_events(), n_rain=n_rain, n_snow=n_snow)
