@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the notebooks headless. Figures and results tables go to figures/, the executed notebooks to
 # figures/executed/. Default: the bundled samples in data/ (no download). SENSYS27_DATA=full: the complete Zenodo
-# records by DOI into cache/ (about 635 MB, 4-7 min the first time).
+# records by DOI into cache/ (about 635 MB, 5-15 min the first time).
 #   ./run_all.sh                 # all three notebooks
 #   ./run_all.sh 01_experiments  # one of them
 set -euo pipefail

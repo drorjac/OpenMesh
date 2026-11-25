@@ -1915,6 +1915,8 @@ def events(kind=None):
     cols = ["start", "end", "start_et", "hours", "kind", "T_mean", "Twb_mean", "gauge_mm", "gauges", "era", "radar_day",
             "f_rain", "f_mixed", "f_snow"]
     if kind:
+        if kind not in KIND_COLOR:
+            print(f"no event kind '{kind}': use one of {', '.join(KIND_COLOR)}")
         ev = ev[ev.kind == kind]
     return ev[cols].round(2)
 
@@ -1942,9 +1944,10 @@ def timeline(ev, name="explorer_events"):
     return fig
 
 
-def pick(ev, when=None, kind=None, radar=None, era=None, biggest=True):
-    """One event: the one that contains / starts nearest to `when`, else the biggest (gauge total) of `kind`,
-    optionally only radar days / one era. Returns the row (a Series)."""
+def pick(ev, when=None, kind=None, radar=None, era=None, biggest=True, tolerance="24h"):
+    """One event (a Series): the one that contains `when`, else the one starting nearest to it within `tolerance`;
+    without `when` the biggest (gauge total). Optionally of one kind / radar days only / one era. No such event: one
+    line and None, never another storm."""
     q = ev
     if kind:
         q = q[q.kind == kind]
@@ -1952,10 +1955,29 @@ def pick(ev, when=None, kind=None, radar=None, era=None, biggest=True):
         q = q[q.radar_day != ""]
     if era:
         q = q[q.era == era]
-    if when is not None:
-        t = pd.Timestamp(when)
-        return q.loc[(q.start - t).abs().idxmin()]
-    return q.loc[q.gauge_mm.idxmax() if biggest else q.index[0]]
+    kind = kind or (ev.kind.iloc[0] if len(ev) and ev.kind.nunique() == 1 else None)
+    what = f"{kind + ' ' if kind else ''}event" + (f" at {when}" if when is not None else "")
+    if when is not None and not pd.Timestamp(STUDY[0]) <= pd.Timestamp(when) < pd.Timestamp(STUDY[1]):
+        print(f"{when}: outside the event list ({STUDY[0]} to {STUDY[1]})")
+        return None
+    if q.empty and kind is None and ev.empty:        # an unknown kind: events() said so
+        return None
+    if q.empty:
+        if not C.full_only(what):
+            print(f"no {kind or 'such'} event in the data")
+        return None
+    if when is None:
+        return q.loc[q.gauge_mm.idxmax() if biggest and q.gauge_mm.notna().any() else q.index[0]]
+    t = pd.Timestamp(when)
+    inside = q[(q.start <= t) & (q.end >= t)]
+    if len(inside):
+        return inside.iloc[0]
+    dt = (q.start - t).abs()
+    if dt.min() <= pd.Timedelta(tolerance):
+        return q.loc[dt.idxmin()]
+    if not C.full_only(what):
+        print(f"no event of that kind within {tolerance} of {when}; nearest start: {q.start[dt.idxmin()]}")
+    return None
 
 
 # ------------------------------------------------------------------------------------------------- one link, one storm
@@ -2005,6 +2027,8 @@ def storm_links(event, sel=None, min_coverage=0.8, pad_before="12h", pad_after="
     """The links of `sel` (default: every band, one sublink per path) with at least min_coverage data around the
     event; prints one line."""
     from dataclasses import replace
+    if event is None:
+        return None
     win = (pd.Timestamp(event.start) - pd.Timedelta(pad_before), pd.Timestamp(event.end) + pd.Timedelta(pad_after))
     links = C.select(replace(sel or C.Selection(), period=win, min_coverage=min_coverage))
     print(f"{event.kind}, {event.start:%d %b %Y %H:%M} to {event.end:%H:%M} UTC, gauges {event.gauge_mm:.1f} mm; "
@@ -2015,7 +2039,12 @@ def storm_links(event, sel=None, min_coverage=0.8, pad_before="12h", pad_after="
 def rain_estimate(links, event, pad_before="12h", pad_after="24h"):
     """Event totals of the K / V links (the chain of common.run) next to the nearest gauge and, on a radar day, the
     radar along the path: the median per band."""
+    if event is None or links is None or links.empty:
+        return None
     kv = links[links.band.isin(["K", "V-low", "V-high"])]
+    if kv.empty:
+        print("no K / V links with data around this event")
+        return None
     a = pd.Timestamp(event.start) - pd.Timedelta(pad_before)
     b = pd.Timestamp(event.end) + pd.Timedelta(pad_after)
     res = C.run(kv, a, b, waa_model="leijnse")
@@ -2036,6 +2065,12 @@ def rain_estimate(links, event, pad_before="12h", pad_after="24h"):
 def storm_view(chosen, event, pad_before="12h", pad_after="24h", name="explorer_storm"):
     """The chosen links through one event: the METAR class and the gauges' rate, the temperature, each link's
     attenuation against its level before the event (fixed 12-h median, thin), and the median per band (thick)."""
+    if event is None or chosen is None:
+        return None
+    if chosen.empty:
+        if not C.full_only(f"links around {event.start:%d %b %Y}"):
+            print("no links with data around this event")
+        return None
     t0, t1 = pd.Timestamp(event.start), pd.Timestamp(event.end)
     a, b = t0 - pd.Timedelta(pad_before), t1 + pd.Timedelta(pad_after)
     lv = C.levels(chosen, a, b)
@@ -2222,18 +2257,38 @@ def _fig(name):
     plt.savefig(FIG / f"{name}.png", dpi=150, bbox_inches="tight")
 
 
+class _Skip(Exception):
+    """A step that cannot run for this storm: caught in _step, printed as one line."""
+
+
+def _step(fn):
+    import functools
+
+    @functools.wraps(fn)
+    def wrap(self, *a, **k):
+        if self.E is None:                       # no such storm in the data: already said in Storm(...)
+            return None
+        try:
+            return fn(self, *a, **k)
+        except _Skip as err:
+            print(f"{fn.__name__}: {err}")
+    return wrap
+
+
 class Storm:
     """One storm: Storm(when, kind) picks it from the event list (METAR classes), keeps the window and walks it
     through the chain. Every method is one step of 03."""
 
     def __init__(self, when="2024-02-13", kind="wet snow", before="12h", after="12h"):
         self.E = pick(events(kind=kind), when=when)
+        if self.E is None:
+            return
         self.a, self.b = self.E.start - pd.Timedelta(before), self.E.end + pd.Timedelta(after)
         self.st = om.io.asos_stations()
         self.pws = C.pws_record()
         self.pts = C.pws_points(self.pws)
-        print(f"{self.E.kind}, {self.E.start:%d %b %Y %H:%M} to {self.E.end:%H:%M} UTC, gauges {self.E.gauge_mm:.1f} mm "
-              f"(liquid), mean wet-bulb {self.E.Twb_mean:.1f} °C; radar: {self.E.radar_day or 'no'}")
+        print(f"{self.E.kind}, {self.E.start:%d %b %Y %H:%M} to {self.E.end:%d %b %H:%M} UTC, gauges {self.E.gauge_mm:.1f} mm "
+              f"(liquid), mean wet-bulb {self.E.Twb_mean:.1f} °C; radar: {self.E.radar_day or ('no' if C.data_mode() == 'full' else 'not in the samples')}")
 
     # ---- 2. labels from METAR
     def labels(self):
@@ -2263,11 +2318,25 @@ class Storm:
 
     def _select(self):
         self.paths = C.select(C.Selection(period=(self.a, self.b), min_coverage=0.5))
+        if self.paths.empty:
+            raise _Skip("no link data around this storm" + ("" if C.data_mode() == "full" else
+                        ' in the samples (DATA = "full", section 0 of 02)'))
         self.lv = C.levels(self.paths, self.a, self.b)
         chk = C.window_checks(self.lv, C.wet_gauges(self.lv.index, self.a, self.b))
         self.kept = self.paths.loc[chk.index[chk.kept]]
         self.vk = [k for k in self.kept.index if self.kept.band[k] in V_BANDS]
+        if not self.vk:
+            raise _Skip("no V-band path passes the checks in this storm")
         return chk
+
+    def _ready(self, path=False, waa=False):
+        """Run the earlier steps this one needs, without drawing them."""
+        if not hasattr(self, "vk") or not self.vk:
+            self._select()
+        if path and not hasattr(self, "link"):
+            self.link = self.kept.loc[self.vk].sort_values("length_km").index[len(self.vk) // 2]
+        if waa and not hasattr(self, "mres"):
+            self.mres = {"leijnse": C.run(self.kept.loc[self.vk], self.a, self.b, waa_model="leijnse")}
 
     # ---- 3. link checks
     def checks(self):
@@ -2285,6 +2354,7 @@ class Storm:
 
     # ---- 4. the storm across the network
     def network(self):
+        self._ready()
         lv10 = self.lv[self.kept.index].resample("10min").mean()
         A = C.baseline_rolling(lv10) - lv10
         g = C.asos_rate(self.a, self.b, freq="10min")
@@ -2308,6 +2378,7 @@ class Storm:
     # ---- 5. the chain on one path
     def path(self, link=None):
         """One V-band path (default: mid-length): its level and four wet / dry flags; scores against METAR."""
+        self._ready()
         self.link = link or self.kept.loc[self.vk].sort_values("length_km").index[len(self.vk) // 2]
         r = self.kept.loc[self.link]
         x = self.lv[self.link]
@@ -2325,6 +2396,7 @@ class Storm:
         return pd.DataFrame({k: C.scores(f, ref) for k, f in flags.items() if k != "METAR"}).T.round(2)
 
     def baselines(self):
+        self._ready(path=True)
         x = self.lv[self.link]
         runs = {b: C.run(self.kept.loc[[self.link]], self.a, self.b, baseline=b) for b in ["rolling", "dry_median", "constant"]}
         fig, axes = plt.subplots(2, 1, figsize=(13, 5.5), sharex=True)
@@ -2337,6 +2409,7 @@ class Storm:
         fig.tight_layout(); _fig("storm_baselines"); plt.show()
 
     def wet_antenna(self):
+        self._ready(path=True)
         models = [None, "leijnse", "pastorek", "schleiss"]
         self.mres = {m: C.run(self.kept.loc[self.vk], self.a, self.b, waa_model=m) for m in models}
         a0 = self.mres[None].A[self.link]
@@ -2351,14 +2424,19 @@ class Storm:
     # ---- 6. sensors side by side
     def sensors(self):
         """The link's rain next to the radar along its path, the nearest gauge and the nearest PWS (15-min means)."""
+        self._ready(path=True, waa=True)
+        if not self.E.radar_day:
+            raise _Skip("no radar day for this storm" + ("" if C.data_mode() == "full" else " in the samples"))
         r = self.kept.loc[self.link]
         self.rd = C.radar_day(*self.E.radar_day.split())
         gid, gkm = C.nearest(self.st, r.lat, r.lon)
+        ser = {"link (Leijnse)": self.mres["leijnse"].R[self.link], "radar along the path": C.radar_on_path(self.rd, r),
+               f"ASOS {gid} ({gkm:.1f} km)": C.asos_rate(self.a, self.b, ids=[gid], freq="1min").iloc[:, 0]}
         n = self.pws.rainfall.sel(time=slice(self.E.start, self.E.end)).notnull().sum("time").to_series()
-        pid, pkm = C.nearest(self.pts.loc[n.index[n > 0.8 * n.max()]], r.lat, r.lon)      # a station with data in the storm
-        al = C.align({"link (Leijnse)": self.mres["leijnse"].R[self.link], "radar along the path": C.radar_on_path(self.rd, r),
-                      f"ASOS {gid} ({gkm:.1f} km)": C.asos_rate(self.a, self.b, ids=[gid], freq="1min").iloc[:, 0],
-                      f"PWS ({pkm:.1f} km)": self.pws.rainfall.sel(id=pid).to_series() * 12}, "15min")
+        if n.max() > 0:                              # a station with data in the storm (the PWS record ends Jul 2024)
+            pid, pkm = C.nearest(self.pts.loc[n.index[n > 0.8 * n.max()]], r.lat, r.lon)
+            ser[f"PWS ({pkm:.1f} km)"] = self.pws.rainfall.sel(id=pid).to_series() * 12
+        al = C.align(ser, "15min")
         al = al.loc[self.E.start - pd.Timedelta("2h"):self.E.end + pd.Timedelta("2h")]
         fig, ax = plt.subplots(figsize=(13, 3.8))
         for (k, s), c in zip(al.items(), [C.COLOR["V-high"], "k", "#7f8c8d", "#6A3D9A"]):
@@ -2369,6 +2447,8 @@ class Storm:
         return al.corr().round(2)
 
     def _pws_good(self):
+        if self.pws.rainfall.sel(time=slice(self.a, self.b)).notnull().sum() == 0:
+            raise _Skip("no PWS data around this storm (the record runs Oct 2023 to Jul 2024)")
         q = C.pws_qc(self.pws.sel(time=slice(self.a, self.b)))
         n = q.rainfall.notnull().sum("time")
         bad = ((q.fz_flag == 1) | (q.hi_flag == 1) | (q.so_flag == 1)).sum("time") / n * 100
@@ -2391,10 +2471,9 @@ class Storm:
         """Hourly rain from the V-band links in the box, the checked PWS and the radar, on one colour scale; and the
         area mean of each over the storm. ratio: keep the links whose storm total is within these factors of the radar
         along the path, e.g. (0.6, 1.6): for display only, the agreement is then by choice. None keeps all."""
-        if not hasattr(self, "kept"):
-            self._select()
-        if not hasattr(self, "mres"):
-            self.mres = {"leijnse": C.run(self.kept.loc[self.vk], self.a, self.b, waa_model="leijnse")}
+        self._ready(waa=True)
+        if not self.E.radar_day:
+            raise _Skip("no radar day for this storm" + ("" if C.data_mode() == "full" else " in the samples"))
         if not hasattr(self, "good"):
             self._pws_good()
         self.rd = C.radar_day(*self.E.radar_day.split())
@@ -2445,6 +2524,10 @@ class Storm:
         _fig("storm_area"); plt.show()
 
 
+for _name in ("labels", "checks", "network", "path", "baselines", "wet_antenna", "sensors", "pws_checks", "maps"):
+    setattr(Storm, _name, _step(getattr(Storm, _name)))
+
+
 # ---- 8. snow: a detector from one link
 
 def snow_detector(link=("19", "sublink_1"), wet="2024-02-13", dry="2024-01-16", thresholds=np.round(np.arange(0.3, 2.01, 0.05), 2)):
@@ -2455,6 +2538,8 @@ def snow_detector(link=("19", "sublink_1"), wet="2024-02-13", dry="2024-01-16", 
     key = m.index[(m.cml_id == link[0]) & (m.sublink_id == link[1])][0]
     r = m.loc[key]
     storms = {"wet snow": pick(events(kind="wet snow"), when=wet), "dry snow": pick(events(kind="dry snow"), when=dry)}
+    if any(e is None for e in storms.values()):
+        return None
     sd, lab = {}, {}
     for k, e in storms.items():
         a, b = e.start - pd.Timedelta("12h"), e.end + pd.Timedelta("12h")
@@ -2483,14 +2568,22 @@ def snow_detector(link=("19", "sublink_1"), wet="2024-02-13", dry="2024-01-16", 
             if m_.any():
                 ax.fill_between(s.index, 0, 1, where=m_.values, step="post", transform=ax.get_xaxis_transform(),
                                 color=LCOL[c], alpha=0.25, lw=0, label=c)
-                parts.append(f"{c} {float((s[m_] > th).mean()):.0%}")
+                parts.append(f"{c} {int((s[m_] > th).sum())} of {int(m_.sum())}")
         ax.set(ylim=(0, max(2.5, float(s.quantile(0.99)) * 1.1)), ylabel="rolling std (dB)")
         ax.tick_params(axis="x", labelrotation=25, labelsize=8); ax.legend(fontsize=8, loc="upper left")
         ax.set_title(f"{e.start:%d %b %Y}, steps flagged: " + ", ".join(parts), loc="left", fontsize=10)
-    fig.suptitle(f"A snow detector from one link: path {r.cml_id} {r.sublink_id} ({r.freq_ghz:.2f} GHz, {r.length_km:.2f} km); "
+    fig.suptitle(f"Wet precipitation on one link: path {r.cml_id} {r.sublink_id} ({r.freq_ghz:.2f} GHz, {r.length_km:.2f} km); "
                  "shaded: METAR class", x=0.01, ha="left", fontsize=11)
     fig.tight_layout(); _fig("storm_snow_detector"); plt.show()
-    return share.loc[[th]].rename(index=lambda t: f"tuned {t:.2f} dB").round(2)
+    rows = []
+    for k, e in storms.items():
+        for c in ("dry", "rain", "mixed", "wet snow", "dry snow"):
+            q = sd[k][lab[k].eq(c)]
+            if len(q):
+                rows.append({"storm": f"{e.start:%d %b %Y}", "METAR class": c, "10-min steps": len(q),
+                             "flagged": int((q > th).sum()), "flagged (%)": round(100 * float((q > th).mean())),
+                             "no data, counted as not flagged": int(q.isna().sum())})
+    return pd.DataFrame(rows).set_index(["storm", "METAR class"])
 
 
 # ---- 02, full data: the paper's links per section, and "your choice"

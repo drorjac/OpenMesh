@@ -28,8 +28,7 @@ pip install -r requirements.txt          # Python 3.11; Linux or macOS 14+ (else
 ```
 
 Default: the samples, no download, all three notebooks in 1-2 min. Full data: `SENSYS27_DATA=full ./run_all.sh`
-(or `DATA = "full"` in section 0 of 02). ⚠ It downloads about 635 MB by DOI, 4-7 min the first time (longer on a slow
-connection); the full run takes 15-20 min.
+(or `DATA = "full"` in section 0 of 02). ⚠ It downloads about 635 MB by DOI, 5-15 min the first time, depending on the connection; the full run takes 15-25 min.
 
 With Docker (the reference environment; give the engine 8 GB of memory):
 
@@ -53,7 +52,7 @@ connection; slow steps print their time. A download that still fails: run again,
 
 | | |
 |---|---|
-| Time | Docker: build about 3 min; samples 1-2 min. Full data: first run 15-20 min (4-7 min of it the download; up to 30 min on slower machines), later runs about 10 min. Each notebook section header gives its time |
+| Time | Docker: build 3-6 min; samples 1-2 min. Full data: first run 15-25 min (5-15 min of it the download; up to 30 min on slower machines), later runs about 10 min. Each notebook section header gives its time |
 | Disk | samples 25 MB (bundled); full data 620 MB of zips plus 950 MB unpacked; outputs about 10 MB |
 | Memory | about 5 GB at the peak; Docker engine 8 GB (Docker Desktop: Settings > Resources; Colima: `colima start --memory 8`) |
 | Network | none for the samples; the full data only for the downloads; optional, not installed: `folium` (interactive map), `contextily` (street tiles) |
@@ -84,7 +83,7 @@ and water (Fig 8); E4 60 GHz snow accretion (Fig 9b).
 **`03_storm_workflow`: one snowstorm from start to end** (13 Feb 2024, wet snow). 1 pick; 2 labels from METAR (wet / dry
 snow by the wet-bulb); 3 link checks; 4 the network; 5 the chain with its equations (wet / dry, baselines, wet antenna, k-R);
 6 sensors side by side, and why the rain law fails in wet snow; 7 PWS checks; 8 rain maps of links, PWS and radar on one
-scale (the rain of 23 Mar 2024); 9 a one-link snow detector.
+scale (the rain of 23 Mar 2024); 9 wet precipitation on one link (wet snow yes, dry snow no).
 
 ## What differs from the paper
 

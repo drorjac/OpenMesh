@@ -309,7 +309,7 @@ def save(name, t0=None):
 # ------------------------------------------------------------------------------------------- sample or full data
 
 FULL_MSG = ("{what}: not in the bundled samples. To run it, go back to the first cell of 02_openmesh_explorer, set "
-            'DATA = "full" and run it again (downloads about 635 MB, 4-7 min the first time).')
+            'DATA = "full" and run it again (downloads about 635 MB, 5-15 min the first time).')
 
 
 def _mode_file():
@@ -350,7 +350,7 @@ def full_only(what):
     """True (and one friendly line) when `what` needs the full records and the samples are in use."""
     if data_mode() == "full":
         return False
-    print(FULL_MSG.format(what=what) if what not in _SAID else 'needs DATA = "full" (section 0 of 02)')
+    print(FULL_MSG.format(what=what) if what not in _SAID else f'{what}: needs DATA = "full" (section 0 of 02)')
     _SAID.add(what)
     return True
 
