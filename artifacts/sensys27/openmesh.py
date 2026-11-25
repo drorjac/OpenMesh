@@ -2347,8 +2347,6 @@ class Storm:
         ax.set_xlim(self.E.start, self.E.end); ax.set_ylabel("dB"); ax.legend(fontsize=8)
         ax.set_title("Wet-antenna attenuation A_wa by three models (pycomlink)", loc="left", fontsize=10)
         _fig("storm_wet_antenna"); plt.show()
-        t = {m or "no correction": self.mres[m].totals(self.E.start, self.E.end).median() for m in models}
-        return pd.Series(t, name="median V-band storm total (mm)").round(1).to_frame()
 
     # ---- 6. sensors side by side
     def sensors(self):
