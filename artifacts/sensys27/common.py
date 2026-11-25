@@ -296,9 +296,14 @@ def save(name, t0=None):
     FIG.mkdir(exist_ok=True)
     df = table()
     path = FIG / f"results_{name}.csv"
+    took = "" if t0 is None else f"run time {time.time() - t0:.0f} s"
+    if df.empty:                                    # sample mode of 02: nothing to save
+        path.unlink(missing_ok=True)
+        print(took)
+        return
     df.to_csv(path, index=False)
-    took = "" if t0 is None else f" (run time {time.time() - t0:.0f} s)"
-    print(f"{len(df)} values saved to {path.relative_to(FIG.parent)}{took}")
+    print(f"{len(df)} values saved to {path.relative_to(FIG.parent)} ({took})" if took else
+          f"{len(df)} values saved to {path.relative_to(FIG.parent)}")
 
 
 # ------------------------------------------------------------------------------------------- sample or full data

@@ -19,6 +19,6 @@ done
 python - <<'EOF'
 import pandas as pd, pathlib
 for p in sorted(pathlib.Path("figures").glob("results_*.csv")):
-    d = pd.read_csv(p)
-    print(f"{p}: {len(d)} values")
+    if p.stat().st_size > 0:
+        print(f"{p}: {len(pd.read_csv(p))} values")
 EOF

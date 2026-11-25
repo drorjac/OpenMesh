@@ -179,7 +179,6 @@ def dataset_numbers():
              .agg(sublinks=("sublink_id", "size"), paths=("cml_id", "nunique"),
                   f_min_ghz=("frequency", lambda f: f.min() / 1e3), f_max_ghz=("frequency", lambda f: f.max() / 1e3),
                   median_length_m=("length", "median")))
-    tab["paper_sublinks"] = [PAPER[b] for b in tab.index]
     dual = m.groupby("cml_id").frequency.apply(lambda f: f.round(-3).nunique() > 1).sum()
     print(f"\ntime axis {pd.Timestamp(t[0])} to {pd.Timestamp(t[-1])} UTC; {dual} dual-frequency paths.")
     return tab.round(2)
@@ -552,10 +551,6 @@ def dry_vs_wet_snow(events=None, name="dry_vs_wet_snow_four_bands"):
     fig.legend(handles=h, loc="upper center", ncol=8, bbox_to_anchor=(0.5, 1.0), fontsize=8)
     for ext in ("png", "pdf"):
         fig.savefig(FIG / f"{name}.{ext}", dpi=200, bbox_inches="tight")
-    if events is None:
-        print("\nThe paper's Fig 11 also draws (not public):")
-        for m in MISSING:
-            print("  -", m)
     return fig
 
 
@@ -791,7 +786,7 @@ def two_frequencies_gallery(df, n_rain=4, n_snow=4, pad="6h"):
     for ext in ("png", "pdf"):
         fig.savefig(FIG / f"one_path_two_frequencies_gallery.{ext}", dpi=170, bbox_inches="tight")
     cols = ["start_et", "phase", "hours", "asos_total_mm", "asos_peak_mmh", "drop_66ghz_db", "drop_5p6ghz_db",
-            "ratio_66_over_5p6", "samples_per_h_66ghz", "paper_fig12"]
+            "ratio_66_over_5p6", "samples_per_h_66ghz"]
     return fig, sel[cols]
 
 
