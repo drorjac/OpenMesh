@@ -755,6 +755,7 @@ def plot_event_map(event, merged: pd.DataFrame, *, client=None, domain=None, vma
     sensor that disagrees with the radar stands out by color."""
     import matplotlib.pyplot as plt
     from fetch_data.mrms import NYC, event_accumulation
+    from analysis.rain_maps import rain_scale
     domain = domain or NYC
     h0, h1 = _hour_window(event.start, event.end)
     acc = event_accumulation(h0 - pd.Timedelta('1h'), h1, domain, client=client)
@@ -763,9 +764,9 @@ def plot_event_map(event, merged: pd.DataFrame, *, client=None, domain=None, vma
              .agg(lat=('lat', 'first'), lon=('lon', 'first'),
                   mm=('sensor_mm', lambda x: x.sum(min_count=len(x))))).reset_index()
     vmax = vmax or float(np.nanpercentile(acc.values, 99))
+    cmap, norm = rain_scale('total', vmax)
     fig, ax = plt.subplots(figsize=(7.5, 6.2))
-    im = ax.pcolormesh(acc.lon, acc.lat, acc, cmap='Blues', vmin=0, vmax=vmax, shading='nearest')
-    cmap, norm = im.cmap, im.norm
+    im = ax.pcolormesh(acc.lon, acc.lat, acc.where(acc > 0), cmap=cmap, norm=norm, shading='nearest')
     if 'CML' in merged.network.values:
         links = m[m.network == 'CML'].groupby('sensor_id')[['lat', 'lon']].first()
         for sid, r in tot[tot.network == 'CML'].set_index('sensor_id').iterrows():

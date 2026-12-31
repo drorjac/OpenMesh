@@ -141,6 +141,7 @@ See **[SETUP.md](SETUP.md)** for conda or pip installation.
 
 **Path B: Tutorials** (1–2 hours)
 - See **[tutorials/README.md](tutorials/README.md)**
+- [`rain_maps/`](rain_maps/): rain maps of the catalog's rain events from the links and PWS, against MRMS radar, in one short notebook
 - [`tutorials/rain_maps.ipynb`](tutorials/rain_maps.ipynb): MRMS and KOKX radar next to CML, ASOS, PWS and GHCN, for one event and all rain events, and IDW rainfall maps from the sensors against the radar (v2 or v1)
 - [`tutorials/v2/rain_days_map/`](tutorials/v2/rain_days_map/): an interactive page of the v2 record (overview + map of two rain days), built with one command
 - [`tutorials/v2/`](tutorials/v2/): the v2 record's own notebooks (quickstart, data overview, analysis) and [`03_showcase`](tutorials/v2/03_showcase.ipynb): the whole record from metadata to rain rate (pycomlink chain on every 60 GHz path against ASOS and MRMS)

@@ -207,9 +207,10 @@ def build_event_maps(
 
 def cml_retrieval_qc(merged: pd.DataFrame, event: str, *, radius_km: float = 5.0,
                      wet_alone_mm: float = 2.0, outlier_ratio: float = 5.0,
-                     min_coverage: float = 0.8) -> pd.DataFrame:
+                     min_coverage: float = 0.8, network: str = 'CML') -> pd.DataFrame:
     """Flag CML links whose event total disagrees with neighbouring links (a
-    retrieval QC). Uses other links only — no radar, no gauges.
+    retrieval QC). Uses other links only — no radar, no gauges. `network` runs the
+    same check on the stations of another network, e.g. 'WU PWS', against each other.
 
     Per link with ≥ `min_coverage` valid hours: neighbours = other such links within
     `radius_km`. Flags: 'wet while neighbours dry' (total ≥ `wet_alone_mm`, neighbour
@@ -218,7 +219,7 @@ def cml_retrieval_qc(merged: pd.DataFrame, event: str, *, radius_km: float = 5.0
     real outlier is signal, so dropping is left to the caller (`build_event_maps(exclude=)`).
     Unlike the original, links without data are not counted as dry neighbours.
     """
-    m = merged[(merged.event == event) & (merged.network == 'CML')]
+    m = merged[(merged.event == event) & (merged.network == network)]
     g = m.groupby('sensor_id')
     t = pd.DataFrame({'total_mm': g.sensor_mm.sum(min_count=1), 'coverage': g.sensor_mm.apply(lambda x: x.notna().mean()),
                       'lat': g.lat.first(), 'lon': g.lon.first()})
@@ -489,8 +490,27 @@ def holdout_scores(merged: pd.DataFrame, event, *, holdout: str = 'ASOS',
 # 4. Figures
 # ============================================================================
 
-RAIN_CMAP, DIFF_CMAP = 'Blues', 'RdBu_r'
+# The one rain colour scale (the original studies': turbo, fixed steps). Change it here, or from a
+# notebook (`RM.RAIN_BOUNDS = [...]`): every rain map follows. RAIN_BOUNDS = None: linear, 0 to RAIN_MAX.
+RAIN_CMAP, DIFF_CMAP = 'turbo', 'RdBu_r'
+RAIN_BOUNDS = [0.1, 0.2, 0.5, 1, 2, 4, 7, 10, 20]      # hourly rain, mm/h
+RAIN_MAX = 20.0
 MAP_COLORS = {'CML': '#eda100', 'PWS': '#eb6834', 'Gauges': '#e87ba4', 'MRMS': '#52514e'}
+
+
+def rain_scale(kind: str = 'rate', vmax: Optional[float] = None):
+    """(cmap, norm) of the rain maps. 'rate' (hourly): the fixed steps `RAIN_BOUNDS`, so hours, sensors
+    and storms compare; 'total' (event): ten even steps from 0 to `vmax`, rounded up. Dry = white."""
+    import matplotlib as mpl
+    cmap = mpl.colormaps[RAIN_CMAP].with_extremes(under='white')
+    if kind == 'rate':
+        if RAIN_BOUNDS is None:
+            return cmap, mpl.colors.Normalize(0, RAIN_MAX)
+        return cmap, mpl.colors.BoundaryNorm(RAIN_BOUNDS, cmap.N, extend='both')
+    raw = max(float(vmax or 1.0), 1e-3) / 10
+    mag = 10.0 ** np.floor(np.log10(raw))
+    step = next(k * mag for k in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10) if k * mag >= raw * 0.999)
+    return cmap, mpl.colors.BoundaryNorm(np.arange(11) * step, cmap.N, extend='max')
 
 
 def _panel_ratio(maps) -> float:
@@ -512,15 +532,20 @@ def draw_links(ax, links: pd.DataFrame, color: str = '#0b0b0b', lw: float = 0.8,
 
 
 def plot_field(field: xr.DataArray, ax=None, *, title: str = '', vmax: Optional[float] = None,
-               vmin: float = 0.0, cmap: str = RAIN_CMAP, label: str = 'mm', colorbar: bool = True,
-               mask: Optional[xr.DataArray] = None):
-    """One (lat, lon) field; cells where `mask` is False are left blank."""
+               vmin: float = 0.0, cmap: Optional[str] = None, label: str = 'mm', colorbar: bool = True,
+               mask: Optional[xr.DataArray] = None, kind: str = 'total'):
+    """One (lat, lon) field; cells where `mask` is False are left blank. Rain uses `rain_scale(kind)`
+    ('rate' = hourly, 'total' = event); pass `cmap` for anything else (then vmin / vmax apply)."""
     import matplotlib.pyplot as plt
     if ax is None:
         _, ax = plt.subplots(figsize=(4.5, 4.5))
     f = field.where(mask) if mask is not None else field
     vmax = vmax if vmax is not None else float(np.nanmax(f.values)) if np.isfinite(f).any() else 1.0
-    m = ax.pcolormesh(f.lon, f.lat, f.values, cmap=cmap, vmin=vmin, vmax=max(vmax, 1e-6), shading='nearest')
+    if cmap is None:
+        cm, norm = rain_scale(kind, vmax)
+        m = ax.pcolormesh(f.lon, f.lat, f.where(f > 0).values, cmap=cm, norm=norm, shading='nearest')
+    else:
+        m = ax.pcolormesh(f.lon, f.lat, f.values, cmap=cmap, vmin=vmin, vmax=max(vmax, 1e-6), shading='nearest')
     _aspect(ax, f.lat)
     ax.set_title(title, fontsize=9, loc='left')
     ax.tick_params(labelsize=7)
@@ -559,8 +584,8 @@ def plot_event_totals(maps: xr.Dataset, merged: Optional[pd.DataFrame] = None, *
             ax.scatter(pts.lon, pts.lat, s=6, color='#0b0b0b', marker='^')
         ax.set_xlim(float(maps.lon.min()) - 0.005, float(maps.lon.max()) + 0.005)
         ax.set_ylim(float(maps.lat.min()) - 0.005, float(maps.lat.max()) + 0.005)
-    fig.colorbar(m, ax=axes[:len(names)].tolist(), shrink=0.8, extend='max',
-                 label='event total (mm); darkest = ≥ 1.5 × radar p99')
+    fig.colorbar(m, ax=axes[:len(names)].tolist(), shrink=0.8,
+                 label='event total (mm)')
     if scores is not None:
         ax = axes[-1]
         sc = scores['nrmse'].reindex([n for n in names if n in scores.index])
@@ -596,7 +621,7 @@ def plot_hourly_snapshots(maps: xr.Dataset, *, n_times: int = 6, diff: str = 'CM
         for j, t in enumerate(sel):
             ax = axes[i][j]
             mask = maps[f'dist_{r}'] <= near_km if (near_km and f'dist_{r}' in maps) else None
-            m_rain = plot_field(maps[r].sel(time=t), ax, vmax=vmax, colorbar=False, mask=mask)
+            m_rain = plot_field(maps[r].sel(time=t), ax, kind='rate', colorbar=False, mask=mask)
             ax.set_xticks([]), ax.set_yticks([])
             if i == 0:
                 ax.set_title(f'{t:%m-%d %H:%M}', fontsize=7)
@@ -611,8 +636,8 @@ def plot_hourly_snapshots(maps: xr.Dataset, *, n_times: int = 6, diff: str = 'CM
             ax.set_xticks([]), ax.set_yticks([])
             if j == 0:
                 ax.set_ylabel(f'{diff} − MRMS', fontsize=8)
-    fig.colorbar(m_rain, ax=axes[:len(rows)].ravel().tolist(), shrink=0.6, extend='max',
-                 label='hourly rain (mm)')
+    fig.colorbar(m_rain, ax=axes[:len(rows)].ravel().tolist(), shrink=0.6,
+                 label='hourly rain (mm/h)')
     if m_diff is not None:
         fig.colorbar(m_diff, ax=axes[-1].tolist(), shrink=0.9, extend='both', label='difference (mm)')
     fig.suptitle(f"{maps.attrs.get('event', '')}: hourly maps around the radar peak",

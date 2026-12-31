@@ -149,3 +149,23 @@ def test_kokx_sample_grid_nearest_scan_and_fill(monkeypatch):
     n0b = ds.reflectivity.values[:, 0, 0]
     assert n0b[0] == 1.0 and np.isnan(n0b[1]) and np.isnan(n0b[2])          # 12:01 nearest to 12:00
     assert pd.isna(ds.scan_time_n0b.values[1]) and ds.scan_time_hhc.values[1] == pd.Timestamp('2024-02-13 12:13')
+
+
+def test_rain_scale_steps_and_override(monkeypatch):
+    from analysis import rain_maps as RM
+    _, norm = RM.rain_scale('rate')
+    assert list(norm.boundaries) == [0.1, 0.2, 0.5, 1, 2, 4, 7, 10, 20]
+    assert norm(12.0) == norm(18.0) and norm(0.3) != norm(0.7)
+    _, tot = RM.rain_scale('total', 87)
+    assert len(tot.boundaries) == 11 and tot.boundaries[-1] >= 87
+    monkeypatch.setattr(RM, 'RAIN_BOUNDS', None)          # linear
+    _, lin = RM.rain_scale('rate')
+    assert (lin.vmin, lin.vmax) == (0, 20)
+
+
+def test_retrieval_qc_on_pws():
+    from analysis import rain_maps as RM
+    rows = [dict(event='e', network='WU PWS', sensor_id=f's{i}', lat=40.7 + 0.005 * i, lon=-74.0, sensor_mm=mm)
+            for i, mm in enumerate([5.0, 5.2, 4.8, 50.0, 0.1]) for _ in range(4)]
+    q = RM.cml_retrieval_qc(pd.DataFrame(rows), 'e', network='WU PWS', outlier_ratio=3)
+    assert list(q.index[q.flag == 'outlier']) == ['s3', 's4']
