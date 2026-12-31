@@ -54,7 +54,7 @@ def load_weather_networks(
     from analysis.netcdf_utils import load_pws_grouped
     from analysis.pws_qc import read_qc_status
 
-    def _load_asos(p):
+    def _load_station_file(p):             # ASOS or Mesonet, grouped or flat
         if p is None or not Path(p).exists():
             return {}
         try:
@@ -66,8 +66,10 @@ def load_weather_networks(
         # Flat OpenSense PWS file (id × time), e.g. Zenodo v2 openmesh_asos.nc.
         # Each station keeps a length-1 `id` dim, like the grouped files.
         ds = xr.open_dataset(p)
-        if 'precip_amount' in ds.data_vars and 'rainfall_amount' not in ds.data_vars:
-            ds = ds.rename({'precip_amount': 'rainfall_amount'})
+        for old, new in (('precip_amount', 'rainfall_amount'), ('rainfall', 'rainfall_amount'),
+                         ('latitude', 'lat'), ('longitude', 'lon')):
+            if old in ds.variables and new not in ds.variables:
+                ds = ds.rename({old: new})
         if 'dew_point' in ds.data_vars and 'dewpoint' not in ds.data_vars:
             ds = ds.rename({'dew_point': 'dewpoint'})
         if 'rainfall_flag' in ds.data_vars:     # v2: 0 ok; -1 missing, 1 > 5 mm/min, 2 off vs radar
@@ -87,12 +89,7 @@ def load_weather_networks(
                 pass
         return pws
 
-    def _load_meso(p):
-        if p is None or not Path(p).exists():
-            return {}
-        return load_pws_grouped(p, verbose=False)
-
-    asos = _load_asos(asos_nc)
+    asos = _load_station_file(asos_nc)
     if asos_gauge_melt != 'off':
         asos = {sid: apply_asos_gauge_melt(ds, mode=asos_gauge_melt)
                 for sid, ds in asos.items()}
@@ -100,7 +97,7 @@ def load_weather_networks(
     master = {
         'ASOS'   : asos,
         'WU PWS' : _load_pws(pws_nc),
-        'Mesonet': _load_meso(meso_nc),
+        'Mesonet': _load_station_file(meso_nc),
     }
     if verbose:
         for name, net in master.items():
